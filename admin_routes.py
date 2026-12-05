@@ -328,12 +328,26 @@ def admin_sync_google_sheet():
 
     req_data = request.get_json(silent=True) or {}
     sync_url = req_data.get('url', '').strip()
+    cohort = req_data.get('cohort')
+    if cohort is not None and cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Invalid cohort'}), 400
 
-    success, msg = sync_from_google_sheet(sync_url)
+    if cohort is None and not sync_url:
+        from config import Config
+        results = []
+        if Config.GOOGLE_SHEET_SYNC_URL:
+            results.append(sync_from_google_sheet(cohort='PGP1'))
+        if Config.GOOGLE_SHEET_SYNC_URL_PGP2:
+            results.append(sync_from_google_sheet(cohort='PGP2'))
+        if results and all(success for success, _ in results):
+            return jsonify({'success': True, 'message': 'Timetables synced for configured cohorts.'})
+        failures = [msg for success, msg in results if not success]
+        return jsonify({'error': '; '.join(failures) if failures else 'No cohort sync URLs are configured.'}), 400
+
+    success, msg = sync_from_google_sheet(sync_url, cohort=cohort or 'PGP1')
     if success:
         return jsonify({'success': True, 'message': msg})
-    else:
-        return jsonify({'error': msg}), 400
+    return jsonify({'error': msg}), 400
 
 
 @admin_bp.route('/api/admin/sync-status', methods=['GET'])
@@ -346,9 +360,11 @@ def admin_sync_status():
     if err:
         return err
     env_url = os.environ.get('GOOGLE_SHEET_SYNC_URL', '').strip() or Config.GOOGLE_SHEET_SYNC_URL
+    env_url_pgp2 = os.environ.get('GOOGLE_SHEET_SYNC_URL_PGP2', '').strip() or Config.GOOGLE_SHEET_SYNC_URL_PGP2
     return jsonify({
-        'configured': bool(env_url),
-        'url': env_url
+        'configured': bool(env_url or env_url_pgp2),
+        'url': env_url,
+        'pgp2_configured': bool(env_url_pgp2),
     })
 
 

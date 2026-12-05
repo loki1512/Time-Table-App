@@ -106,6 +106,48 @@ async function api(url, opts = {}) {
 
 function el(id) { return document.getElementById(id); }
 
+let cohortSetupState = null;
+async function openCohortSettings() {
+  try {
+    cohortSetupState = await api('/api/cohort-settings');
+    document.querySelectorAll('input[name="pgpCohort"]').forEach(input => input.checked = input.value === cohortSetupState.cohort);
+    el('cohortSubjects').style.display = cohortSetupState.cohort === 'PGP2' ? '' : 'none';
+    el('cohortSubjects').innerHTML = cohortSetupState.courses.length
+      ? cohortSetupState.courses.map(course => `
+          <label class="cohort-subject-option"><input type="checkbox" value="${course.id}" ${cohortSetupState.selected_course_ids.includes(course.id) ? 'checked' : ''}><span>${escHtml(course.short_name || course.code)}</span><small>${escHtml(course.name)}</small></label>
+        `).join('')
+      : '<div class="cohort-subject-empty">No PGP 2 subjects are available yet. Sync the PGP 2 timetable first.</div>';
+    el('cohortFeedback').textContent = '';
+    el('cohortCancelBtn').style.display = window.COHORT_SETUP_COMPLETE ? '' : 'none';
+    el('cohortSettingsOverlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+  } catch (error) { showToast(error.message || 'Could not load timetable preferences', 'error'); }
+}
+function closeCohortSettings() {
+  if (!window.COHORT_SETUP_COMPLETE) return;
+  el('cohortSettingsOverlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+async function saveCohortSettings() {
+  const cohort = document.querySelector('input[name="pgpCohort"]:checked')?.value;
+  const selected_course_ids = [...el('cohortSubjects').querySelectorAll('input[type="checkbox"]:checked')].map(input => Number(input.value));
+  const feedback = el('cohortFeedback');
+  if (!cohort) { feedback.textContent = 'Choose PGP 1 or PGP 2.'; return; }
+  if (cohort === 'PGP2' && !selected_course_ids.length) { feedback.textContent = 'Select at least one PGP 2 subject.'; return; }
+  el('cohortSaveBtn').disabled = true;
+  try {
+    await api('/api/cohort-settings', { method: 'PUT', body: JSON.stringify({ cohort, selected_course_ids }) });
+    window.COHORT_SETUP_COMPLETE = true;
+    el('currentCohortLabel').textContent = cohort === 'PGP2' ? 'PGP 2' : 'PGP 1';
+    el('cohortSettingsOverlay').classList.remove('show');
+    document.body.style.overflow = '';
+    window.location.reload();
+  } catch (error) { feedback.textContent = error.message || 'Could not save preferences.'; }
+  finally { el('cohortSaveBtn').disabled = false; }
+}
+document.addEventListener('change', event => {
+  if (event.target.name === 'pgpCohort') el('cohortSubjects').style.display = event.target.value === 'PGP2' ? '' : 'none';
+});
 // ─── SIDEBAR ─────────────────────────────────────────────────────────────────
 function openSidebar() {
   el('sidebar').classList.add('open');
@@ -1076,6 +1118,10 @@ async function sendMorningSummary(dateStr) {
 // ─── INIT ─────────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   updateDateBadge();
+  api('/api/cohort-settings').then(settings => {
+    el('currentCohortLabel').textContent = settings.cohort === 'PGP2' ? 'PGP 2' : 'PGP 1';
+    if (!settings.setup_complete) openCohortSettings();
+  }).catch(() => {});
 
   // ── Shell-first / waterfall strategy ────────────────────────────────────────
   // Stage 1: Render Today instantly (uses /api/today if cache cold)

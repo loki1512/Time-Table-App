@@ -137,6 +137,21 @@ def create_app(config_class=Config):
     with app.app_context():
         from sqlalchemy import inspect
         inspector = inspect(db.engine)
+        from models import UserSelectedCourse
+        if {'user', 'course'}.issubset(set(inspector.get_table_names())):
+            UserSelectedCourse.__table__.create(bind=db.engine, checkfirst=True)
+        if 'user' in inspector.get_table_names():
+            user_columns = {column['name'] for column in inspector.get_columns('user')}
+            with db.engine.begin() as connection:
+                if 'pgp_cohort' not in user_columns:
+                    connection.exec_driver_sql("ALTER TABLE \"user\" ADD COLUMN pgp_cohort VARCHAR(4) NOT NULL DEFAULT 'PGP1'")
+                if 'cohort_setup_complete' not in user_columns:
+                    connection.exec_driver_sql('ALTER TABLE "user" ADD COLUMN cohort_setup_complete BOOLEAN NOT NULL DEFAULT FALSE')
+        if 'class_session' in inspector.get_table_names():
+            session_columns = {column['name'] for column in inspector.get_columns('class_session')}
+            if 'cohort' not in session_columns:
+                with db.engine.begin() as connection:
+                    connection.exec_driver_sql("ALTER TABLE class_session ADD COLUMN cohort VARCHAR(4) NOT NULL DEFAULT 'PGP1'")
         if 'class_session' in inspector.get_table_names():
             from models import Reminder
             Reminder.__table__.create(bind=db.engine, checkfirst=True)

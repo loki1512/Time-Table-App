@@ -2634,6 +2634,15 @@ a.course-card-link:hover .course-link-hint {
   pointer-events: auto;
 }
 
+.cohort-settings-modal { padding: 20px; gap: 14px; overflow-y: auto; }
+.cohort-choice-row { display: flex; gap: 18px; color: var(--text-1); font-weight: 600; }
+.cohort-choice-row label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.cohort-subjects { display: grid; gap: 8px; max-height: 45vh; overflow-y: auto; }
+.cohort-subject-option { display: grid; grid-template-columns: 18px 70px 1fr; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--text-1); cursor: pointer; }
+.cohort-subject-option small, .cohort-subject-empty { color: var(--text-2); }
+.cohort-subject-option input { accent-color: var(--accent); }
+.cohort-subject-empty { padding: 16px; text-align: center; border: 1px dashed var(--border); border-radius: 10px; }
+
 .course-classes-modal {
   background: var(--bg-2);
   border: 1px solid var(--border-2);

@@ -11,6 +11,9 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     is_admin = db.Column(db.Boolean, default=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    pgp_cohort = db.Column(db.String(4), nullable=False, default='PGP1')
+    cohort_setup_complete = db.Column(db.Boolean, nullable=False, default=False)
+    selected_courses = db.relationship('UserSelectedCourse', cascade='all, delete-orphan', backref='user')
 
     # Flask-Login requires these; UserMixin provides them
     @property
@@ -93,6 +96,7 @@ class ClassSession(db.Model):
     notes = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    cohort = db.Column(db.String(4), nullable=False, default='PGP1', index=True)
 
     def to_dict(self):
         slot_obj = TimeSlot.query.filter_by(slot_number=self.slot).first()
@@ -223,6 +227,14 @@ class Reminder(db.Model):
             'is_public': self.is_public,
             'can_manage': self.user_id == current_user_id or (self.is_public and current_user_is_admin),
         }
+
+
+class UserSelectedCourse(db.Model):
+    __tablename__ = 'user_selected_courses'
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), primary_key=True)
+    course_id = db.Column(db.Integer, db.ForeignKey('course.id', ondelete='CASCADE'), primary_key=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    course = db.relationship('Course')
 
 
 # ─── User Loader ──────────────────────────────────────────────────────────────

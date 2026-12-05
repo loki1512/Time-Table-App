@@ -233,6 +233,14 @@
               <p class="notif-desc">Get notified before every class and a morning summary of your day's schedule.</p>
             </div>
 
+            <div class="settings-card">
+              <h3 class="settings-title">Timetable Preferences</h3>
+              <div class="setting-row">
+                <div class="setting-info"><div class="setting-name" id="currentCohortLabel">PGP 1</div><div class="setting-desc">Change cohort or PGP 2 subjects</div></div>
+                <button class="btn-primary" type="button" onclick="openCohortSettings()">Change</button>
+              </div>
+            </div>
+
             <div class="notif-status-card" id="notifStatusCard">
               <div class="notif-status-dot" id="notifDot"></div>
               <div class="notif-status-text" id="notifStatus">Checking permission...</div>
@@ -400,7 +408,18 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=4.5"></script>
+  <div id="cohortSettingsOverlay" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="cohortModalTitle">
+    <div class="course-classes-modal cohort-settings-modal">
+      <div class="cc-modal-header"><div class="cc-header-main"><h3 class="cc-title" id="cohortModalTitle">Choose your PGP cohort</h3><div class="cc-meta-row">For PGP 2, choose which subjects appear in your timetable.</div></div></div>
+      <div class="cohort-choice-row"><label><input type="radio" name="pgpCohort" value="PGP1"> PGP 1</label><label><input type="radio" name="pgpCohort" value="PGP2"> PGP 2</label></div>
+      <div id="cohortSubjects" class="cohort-subjects" style="display:none"></div>
+      <div id="cohortFeedback" class="reminder-editor-feedback" role="status"></div>
+      <div class="reminder-form-actions"><button type="button" class="btn-reminder-cancel" id="cohortCancelBtn" onclick="closeCohortSettings()">Cancel</button><button type="button" class="btn-reminder-add" id="cohortSaveBtn" onclick="saveCohortSettings()">Save Cohort</button></div>
+    </div>
+  </div>
+
+  <script>window.COHORT_SETUP_COMPLETE = {{ 'true' if user.cohort_setup_complete else 'false' }};</script>
+  <script src="/static/js/app.js?v=4.6"></script>
   <script>
     // Register PWA Service Worker
     if ('serviceWorker' in navigator) {

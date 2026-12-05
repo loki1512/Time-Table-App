@@ -42,6 +42,7 @@ class Config:
 
     # ── Google Sheets Sync ─────────────────────────────────────────────────────
     GOOGLE_SHEET_SYNC_URL = os.environ.get('GOOGLE_SHEET_SYNC_URL', '')
+    GOOGLE_SHEET_SYNC_URL_PGP2 = os.environ.get('GOOGLE_SHEET_SYNC_URL_PGP2', '')
 
     # ── Database ───────────────────────────────────────────────────────────────
     _db_url = os.environ.get('DATABASE_URL', 'sqlite:///timetable.db')

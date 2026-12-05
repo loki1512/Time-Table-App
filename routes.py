@@ -15,7 +15,7 @@ from flask import (
 from flask_login import login_user, logout_user, login_required, current_user
 
 from extensions import db
-from models import User, Course, ClassSession, Notification, TimeSlot, Reminder
+from models import User, Course, ClassSession, Notification, TimeSlot, Reminder, UserSelectedCourse
 from helpers import get_slots_dict, DEFAULT_SLOTS
 
 main_bp = Blueprint('main', __name__)
@@ -137,10 +137,17 @@ def cron_sync():
     if key != Config.CRON_SECRET:
         return jsonify({'error': 'Unauthorized cron key'}), 403
 
-    success, msg = sync_from_google_sheet()
-    if success:
-        return jsonify({'status': 'ok', 'message': msg})
-    return jsonify({'status': 'error', 'message': msg}), 500
+    results = []
+    if Config.GOOGLE_SHEET_SYNC_URL:
+        results.append(sync_from_google_sheet(cohort='PGP1'))
+    if Config.GOOGLE_SHEET_SYNC_URL_PGP2:
+        results.append(sync_from_google_sheet(cohort='PGP2'))
+    if not results:
+        return jsonify({'status': 'error', 'message': 'No cohort sync URLs are configured'}), 500
+    failures = [msg for success, msg in results if not success]
+    if failures:
+        return jsonify({'status': 'error', 'message': '; '.join(failures)}), 500
+    return jsonify({'status': 'ok', 'message': 'Timetables synced for configured cohorts'})
 
 
 # ─── PWA ──────────────────────────────────────────────────────────────────────
@@ -222,7 +229,7 @@ def change_own_password():
 @login_required
 def api_today():
     today = date.today()
-    sessions = ClassSession.query.filter_by(date=today).order_by(ClassSession.slot).all()
+    sessions = _visible_sessions().filter(ClassSession.date == today).order_by(ClassSession.slot).all()
     return jsonify({
         'date': today.isoformat(),
         'day': today.strftime('%A'),
@@ -242,7 +249,7 @@ def api_sessions():
     except ValueError:
         return jsonify({'error': 'Invalid date format'}), 400
 
-    sessions = ClassSession.query.filter(
+    sessions = _visible_sessions().filter(
         ClassSession.date >= start,
         ClassSession.date <= end,
     ).order_by(ClassSession.date, ClassSession.slot).all()
@@ -263,7 +270,7 @@ def api_sessions_week():
     except ValueError:
         return jsonify({'error': 'Invalid date format'}), 400
 
-    sessions = ClassSession.query.filter(
+    sessions = _visible_sessions().filter(
         ClassSession.date >= start,
         ClassSession.date <= end,
     ).order_by(ClassSession.date, ClassSession.slot).all()
@@ -277,8 +284,65 @@ def api_sessions_week():
 @main_bp.route('/api/courses')
 @login_required
 def api_courses():
-    courses = Course.query.all()
+    visible_course_ids = [row[0] for row in _visible_sessions().with_entities(ClassSession.course_id).filter(ClassSession.course_id.isnot(None)).distinct().all()]
+    courses = Course.query.filter(Course.id.in_(visible_course_ids)).all() if visible_course_ids else []
     return jsonify([c.to_dict() for c in courses])
+
+
+def _visible_sessions():
+    query = ClassSession.query.filter(ClassSession.cohort == current_user.pgp_cohort)
+    if current_user.pgp_cohort == 'PGP2':
+        selected = [row.course_id for row in UserSelectedCourse.query.filter_by(user_id=current_user.id).all()]
+        if selected:
+            query = query.filter(db.or_(ClassSession.is_special.is_(True), ClassSession.course_id.in_(selected)))
+        else:
+            query = query.filter(ClassSession.is_special.is_(True))
+    return query
+
+
+@main_bp.route('/api/cohort-settings', methods=['GET', 'PUT'])
+@login_required
+def cohort_settings():
+    if request.method == 'GET':
+        available_ids = [row[0] for row in ClassSession.query.with_entities(ClassSession.course_id).filter(
+            ClassSession.cohort == 'PGP2', ClassSession.course_id.isnot(None)
+        ).distinct().all()]
+        courses = Course.query.filter(Course.id.in_(available_ids)).order_by(Course.name).all() if available_ids else []
+        selected_ids = [row.course_id for row in UserSelectedCourse.query.filter_by(user_id=current_user.id).all()]
+        return jsonify({
+            'cohort': current_user.pgp_cohort,
+            'setup_complete': current_user.cohort_setup_complete,
+            'selected_course_ids': selected_ids,
+            'courses': [course.to_dict() for course in courses],
+        })
+
+    data = request.get_json(silent=True) or {}
+    cohort = data.get('cohort', current_user.pgp_cohort)
+    if cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Choose PGP 1 or PGP 2'}), 400
+    selected_ids = data.get('selected_course_ids', [])
+    if not isinstance(selected_ids, list):
+        return jsonify({'error': 'Subject selections must be a list'}), 400
+    available_ids = {row[0] for row in ClassSession.query.with_entities(ClassSession.course_id).filter(
+        ClassSession.cohort == 'PGP2', ClassSession.course_id.isnot(None)
+    ).distinct().all()}
+    try:
+        selected_ids = {int(course_id) for course_id in selected_ids}
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Invalid subject selection'}), 400
+    if cohort == 'PGP2' and not selected_ids:
+        return jsonify({'error': 'Select at least one PGP 2 subject'}), 400
+    if not selected_ids.issubset(available_ids):
+        return jsonify({'error': 'One or more selected subjects are unavailable'}), 400
+
+    if cohort == 'PGP2':
+        UserSelectedCourse.query.filter_by(user_id=current_user.id).delete(synchronize_session=False)
+        for course_id in selected_ids:
+            db.session.add(UserSelectedCourse(user_id=current_user.id, course_id=course_id))
+    current_user.pgp_cohort = cohort
+    current_user.cohort_setup_complete = True
+    db.session.commit()
+    return jsonify({'success': True, 'cohort': cohort})
 
 
 @main_bp.route('/api/reminders', methods=['GET', 'POST'])
@@ -397,7 +461,7 @@ def api_course_ended_sessions(course_id):
     """Return sessions that have ended by date (strictly before today)."""
     from datetime import date
     today = date.today()
-    sessions = ClassSession.query.filter(
+    sessions = _visible_sessions().filter(
         ClassSession.course_id == course_id,
         ClassSession.date < today,
         ClassSession.is_special == False,

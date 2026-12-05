@@ -143,7 +143,7 @@ def parse_subject_abbr(text):
     return text.split()[0] if text else None
 
 
-def import_excel(source):
+def import_excel(source, cohort='PGP1'):
     """Parse Excel timetable and populate the DB.
 
     Args:
@@ -304,7 +304,7 @@ def import_excel(source):
             # A session is "locked" (immutable) if its date is strictly before today
             is_locked = date_val < today
 
-            existing = ClassSession.query.filter_by(date=date_val, slot=slot_num).first()
+            existing = ClassSession.query.filter_by(date=date_val, slot=slot_num, cohort=cohort).first()
 
             if existing:
                 if is_locked:
@@ -324,6 +324,7 @@ def import_excel(source):
                     date=date_val,
                     day_name=day_name,
                     slot=slot_num,
+                    cohort=cohort,
                     start_time=start_time,
                     end_time=end_time,
                     subject_raw=text,
@@ -334,7 +335,7 @@ def import_excel(source):
 
     # Remove future sessions that no longer appear in the new Excel
     # (Only safe to remove sessions that haven't started yet)
-    future_sessions = ClassSession.query.filter(ClassSession.date >= today).all()
+    future_sessions = ClassSession.query.filter(ClassSession.date >= today, ClassSession.cohort == cohort).all()
     for s in future_sessions:
         if (s.date, s.slot) not in new_excel_keys:
             db.session.delete(s)
@@ -345,7 +346,7 @@ def import_excel(source):
 
 # ─── Google Sheets Sync & Scheduler ───────────────────────────────────────────
 
-def sync_from_google_sheet(sync_url=None):
+def sync_from_google_sheet(sync_url=None, cohort='PGP1'):
     """Fetch timetable from Google Apps Script Web App proxy or direct export link."""
     import base64
     import io
@@ -353,7 +354,9 @@ def sync_from_google_sheet(sync_url=None):
     from urllib.request import urlopen, Request
     from config import Config
 
-    raw_url = (sync_url or '').strip() or os.environ.get('GOOGLE_SHEET_SYNC_URL', '').strip() or Config.GOOGLE_SHEET_SYNC_URL
+    env_name = 'GOOGLE_SHEET_SYNC_URL_PGP2' if cohort == 'PGP2' else 'GOOGLE_SHEET_SYNC_URL'
+    configured_url = getattr(Config, env_name, '')
+    raw_url = (sync_url or '').strip() or os.environ.get(env_name, '').strip() or configured_url
     if not raw_url:
         return False, "Google Sheet Sync URL is not configured. Set GOOGLE_SHEET_SYNC_URL in env or enter the URL in Admin."
 
@@ -383,7 +386,7 @@ def sync_from_google_sheet(sync_url=None):
                 return False, "Invalid response from Google Sheets proxy. Verify the script URL and permissions."
 
         stream = io.BytesIO(file_bytes)
-        import_excel(stream)  # import_excel calls _mark_synced internally
+        import_excel(stream, cohort=cohort)  # import_excel calls _mark_synced internally
         return True, "Timetable successfully synced from Google Sheet!"
     except Exception as e:
         return False, f"Failed to sync: {str(e)}"
@@ -462,17 +465,22 @@ def start_morning_scheduler(app):
                 # ── 1. Google Sheet Auto-Sync ─────────────────────────────────
                 if now_ist.hour >= 6 and last_synced_date != today_str:
                     from config import Config
-                    if Config.GOOGLE_SHEET_SYNC_URL:
+                    if Config.GOOGLE_SHEET_SYNC_URL or Config.GOOGLE_SHEET_SYNC_URL_PGP2:
                         with app.app_context():
                             print(f'[AUTO-SYNC] [{now_ist.strftime("%Y-%m-%d %H:%M:%S")}] Running daily morning timetable sync...')
-                            success, msg = sync_from_google_sheet()
-                            print(f'[AUTO-SYNC] Result: {msg}')
-                            if success:
+                            results = []
+                            if Config.GOOGLE_SHEET_SYNC_URL:
+                                results.append(sync_from_google_sheet(cohort='PGP1'))
+                            if Config.GOOGLE_SHEET_SYNC_URL_PGP2:
+                                results.append(sync_from_google_sheet(cohort='PGP2'))
+                            for success, msg in results:
+                                print(f'[AUTO-SYNC] Result: {msg}')
+                            if results and all(success for success, _ in results):
                                 last_synced_date = today_str
 
                 # ── 2. Per-user morning push notification ─────────────────────
                 with app.app_context():
-                    from models import Notification, ClassSession, TimeSlot
+                    from models import Notification, ClassSession, TimeSlot, UserSelectedCourse
                     from config import Config
 
                     if Config.VAPID_PRIVATE_KEY:
@@ -484,13 +492,24 @@ def start_morning_scheduler(app):
 
                         today_date = _date.fromisoformat(today_str)
 
+                        def _sessions_for_notif(notif):
+                            cohort = notif.user.pgp_cohort
+                            query = ClassSession.query.filter_by(date=today_date, cohort=cohort)
+                            if cohort == 'PGP2':
+                                selected = [row.course_id for row in UserSelectedCourse.query.filter_by(user_id=notif.user_id).all()]
+                                if selected:
+                                    query = query.filter(db.or_(ClassSession.is_special.is_(True), ClassSession.course_id.in_(selected)))
+                                else:
+                                    query = query.filter(ClassSession.is_special.is_(True))
+                            return query.order_by(ClassSession.slot).all()
+
                         for notif in all_notifs:
                             # ── Morning summary ───────────────────────────────
                             if notif.notify_morning and notif.morning_time:
                                 morning_key = (notif.user_id, today_str)
                                 # Check if current time matches morning_time (within the 5-min check window)
                                 if now_time_str >= notif.morning_time and morning_key not in morning_sent:
-                                    sessions_today = ClassSession.query.filter_by(date=today_date).order_by(ClassSession.slot).all()
+                                    sessions_today = _sessions_for_notif(notif)
                                     class_sessions = [s for s in sessions_today if not s.is_special]
                                     count = len(class_sessions)
                                     if count > 0:
@@ -509,7 +528,7 @@ def start_morning_scheduler(app):
                             # ── Pre-class reminders ───────────────────────────
                             if notif.notify_before_class:
                                 mins = notif.notify_minutes_before or 15
-                                sessions_today = ClassSession.query.filter_by(date=today_date).order_by(ClassSession.slot).all()
+                                sessions_today = _sessions_for_notif(notif)
                                 for s in sessions_today:
                                     if s.is_special:
                                         continue
