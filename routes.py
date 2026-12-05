@@ -6,7 +6,7 @@ and read-only / personal API endpoints.
 """
 
 import json
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 
 from flask import (
     Blueprint, render_template, request, jsonify,
@@ -15,7 +15,7 @@ from flask import (
 from flask_login import login_user, logout_user, login_required, current_user
 
 from extensions import db
-from models import User, Course, ClassSession, Notification, TimeSlot
+from models import User, Course, ClassSession, Notification, TimeSlot, Reminder
 from helpers import get_slots_dict, DEFAULT_SLOTS
 
 main_bp = Blueprint('main', __name__)
@@ -279,6 +279,104 @@ def api_sessions_week():
 def api_courses():
     courses = Course.query.all()
     return jsonify([c.to_dict() for c in courses])
+
+
+@main_bp.route('/api/reminders', methods=['GET', 'POST'])
+@login_required
+def api_reminders():
+    if request.method == 'GET':
+        reminders = Reminder.query.filter(
+            db.or_(Reminder.user_id == current_user.id, Reminder.is_public.is_(True))
+        ).order_by(Reminder.reminder_date, Reminder.reminder_time, Reminder.created_at).all()
+        return jsonify([reminder.to_dict(current_user.id, current_user.is_admin) for reminder in reminders])
+
+    data = request.get_json(silent=True) or {}
+    reminder, error, status = _apply_reminder_data(Reminder(user_id=current_user.id), data)
+    if error:
+        return jsonify({'error': error}), status
+    db.session.add(reminder)
+    db.session.commit()
+    return jsonify(reminder.to_dict(current_user.id, current_user.is_admin)), 201
+
+
+def _apply_reminder_data(reminder, data):
+    kind = str(data.get('reminder_kind', 'class')).strip()
+    if kind not in {'class', 'off_class'}:
+        return None, 'Choose a valid reminder kind', 400
+
+    reminder_type = str(data.get('reminder_type', '')).strip()
+    if reminder_type not in {'Quiz', 'Presentation', 'Assignment', 'Others'}:
+        return None, 'Choose a valid reminder type', 400
+
+    remarks = str(data.get('remarks', '')).strip()
+    if len(remarks) > 2000:
+        return None, 'Remarks must be 2,000 characters or fewer', 400
+
+    is_public = data.get('is_public', reminder.is_public) is True
+    if is_public and not current_user.is_admin:
+        return None, 'Only admins can create public reminders', 403
+
+    if kind == 'class':
+        try:
+            session_id = int(data.get('class_session_id'))
+        except (TypeError, ValueError):
+            return None, 'Select a class for this reminder', 400
+        session = ClassSession.query.get(session_id)
+        if not session or session.course_id is None or session.is_special:
+            return None, 'Choose an upcoming class for this reminder', 400
+        if session.date < date.today() and session.id != reminder.session_id:
+            return None, 'Choose an upcoming class for this reminder', 400
+        try:
+            requested_course_id = data.get('course_id')
+            if requested_course_id not in (None, '') and int(requested_course_id) != session.course_id:
+                return None, 'The selected class does not belong to this course', 400
+        except (TypeError, ValueError):
+            return None, 'Select a valid course', 400
+        reminder.course_id = session.course_id
+        reminder.session_id = session.id
+        reminder.reminder_date = session.date
+        reminder.reminder_time = None
+    else:
+        try:
+            reminder_date = date.fromisoformat(str(data.get('reminder_date', '')))
+        except ValueError:
+            return None, 'Choose a valid date for this reminder', 400
+        time_value = str(data.get('reminder_time', '')).strip()
+        try:
+            reminder_time = time.fromisoformat(time_value) if time_value else None
+        except ValueError:
+            return None, 'Choose a valid time for this reminder', 400
+        reminder.course_id = None
+        reminder.session_id = None
+        reminder.reminder_date = reminder_date
+        reminder.reminder_time = reminder_time
+
+    reminder.reminder_type = reminder_type
+    reminder.remarks = remarks
+    reminder.is_public = is_public
+    return reminder, None, 200
+
+
+@main_bp.route('/api/reminders/<int:reminder_id>', methods=['PUT', 'DELETE'])
+@login_required
+def api_reminder_detail(reminder_id):
+    reminder = db.session.get(Reminder, reminder_id)
+    if not reminder:
+        return jsonify({'error': 'Reminder not found'}), 404
+    can_manage = reminder.user_id == current_user.id or (reminder.is_public and current_user.is_admin)
+    if not can_manage:
+        return jsonify({'error': 'You cannot change this reminder'}), 403
+
+    if request.method == 'DELETE':
+        db.session.delete(reminder)
+        db.session.commit()
+        return jsonify({'success': True})
+
+    updated, error, status = _apply_reminder_data(reminder, request.get_json(silent=True) or {})
+    if error:
+        return jsonify({'error': error}), status
+    db.session.commit()
+    return jsonify(updated.to_dict(current_user.id, current_user.is_admin))
 
 
 @main_bp.route('/api/slots')

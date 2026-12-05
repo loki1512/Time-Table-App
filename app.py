@@ -20,6 +20,108 @@ from routes import main_bp
 from admin_routes import admin_bp
 
 
+def _upgrade_sqlite_reminders(connection, columns):
+    column_names = {column['name'] for column in columns}
+    table_sql = connection.exec_driver_sql(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='reminder'"
+    ).scalar() or ''
+    needs_upgrade = (
+        'reminder_date' not in column_names
+        or 'reminder_time' not in column_names
+        or any(column['name'] in {'course_id', 'class_session_id'} and column['nullable'] is False for column in columns)
+        or 'reminder_time is not null' in table_sql.lower()
+    )
+    if not needs_upgrade:
+        return
+
+    date_expr = "COALESCE(r.reminder_date, cs.date, date(r.created_at), date('now'))" if 'reminder_date' in column_names else "COALESCE(cs.date, date(r.created_at), date('now'))"
+    time_expr = 'r.reminder_time' if 'reminder_time' in column_names else 'NULL'
+    course_expr = 'r.course_id' if 'course_id' in column_names else 'NULL'
+    class_expr = 'r.class_session_id' if 'class_session_id' in column_names else 'NULL'
+    remarks_expr = "COALESCE(r.remarks, '')" if 'remarks' in column_names else "''"
+    public_expr = 'COALESCE(r.is_public, 0)' if 'is_public' in column_names else '0'
+    created_expr = 'COALESCE(r.created_at, CURRENT_TIMESTAMP)' if 'created_at' in column_names else 'CURRENT_TIMESTAMP'
+
+    connection.exec_driver_sql('DROP TABLE IF EXISTS reminder__upgrade')
+    connection.exec_driver_sql('''
+        CREATE TABLE reminder__upgrade (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES user(id) ON DELETE CASCADE,
+            course_id INTEGER REFERENCES course(id) ON DELETE CASCADE,
+            class_session_id INTEGER REFERENCES class_session(id) ON DELETE CASCADE,
+            reminder_date DATE NOT NULL,
+            reminder_time TIME,
+            reminder_type VARCHAR(20) NOT NULL,
+            remarks TEXT NOT NULL DEFAULT '',
+            is_public BOOLEAN NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL,
+            CONSTRAINT reminder_class_or_standalone_check CHECK (
+                (class_session_id IS NOT NULL AND course_id IS NOT NULL)
+                OR (class_session_id IS NULL AND course_id IS NULL)
+            )
+        )
+    ''')
+    connection.exec_driver_sql(f'''
+        INSERT INTO reminder__upgrade (
+            id, user_id, course_id, class_session_id, reminder_date,
+            reminder_time, reminder_type, remarks, is_public, created_at
+        )
+        SELECT r.id, r.user_id, {course_expr}, {class_expr}, {date_expr},
+               {time_expr}, r.reminder_type, {remarks_expr}, {public_expr}, {created_expr}
+        FROM reminder AS r
+        LEFT JOIN class_session AS cs ON cs.id = {class_expr}
+    ''')
+    connection.exec_driver_sql('DROP TABLE reminder')
+    connection.exec_driver_sql('ALTER TABLE reminder__upgrade RENAME TO reminder')
+    connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_reminder_user_id ON reminder(user_id)')
+    connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_reminder_class_session_id ON reminder(class_session_id)')
+    connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_reminder_public ON reminder(is_public)')
+
+
+def _upgrade_postgres_reminders(connection, columns):
+    column_names = {column['name'] for column in columns}
+    constraint_sql = connection.exec_driver_sql('''
+        SELECT pg_get_constraintdef(oid)
+        FROM pg_constraint
+        WHERE conrelid = 'reminder'::regclass
+          AND conname = 'reminder_class_or_standalone_check'
+    ''').scalar() or ''
+    needs_upgrade = (
+        'reminder_date' not in column_names
+        or 'reminder_time' not in column_names
+        or any(column['name'] in {'course_id', 'class_session_id'} and column['nullable'] is False for column in columns)
+        or not constraint_sql
+        or 'reminder_time is not null' in constraint_sql.lower()
+    )
+    if not needs_upgrade:
+        return
+
+    if 'reminder_date' not in column_names:
+        connection.exec_driver_sql('ALTER TABLE reminder ADD COLUMN reminder_date DATE')
+    if 'reminder_time' not in column_names:
+        connection.exec_driver_sql('ALTER TABLE reminder ADD COLUMN reminder_time TIME')
+    connection.exec_driver_sql('''
+        UPDATE reminder AS r
+        SET reminder_date = COALESCE(r.reminder_date, cs.date, r.created_at::date, CURRENT_DATE)
+        FROM class_session AS cs
+        WHERE r.class_session_id = cs.id AND r.reminder_date IS NULL
+    ''')
+    connection.exec_driver_sql('''
+        UPDATE reminder SET reminder_date = COALESCE(reminder_date, created_at::date, CURRENT_DATE)
+        WHERE reminder_date IS NULL
+    ''')
+    connection.exec_driver_sql('ALTER TABLE reminder ALTER COLUMN reminder_date SET NOT NULL')
+    connection.exec_driver_sql('ALTER TABLE reminder ALTER COLUMN course_id DROP NOT NULL')
+    connection.exec_driver_sql('ALTER TABLE reminder ALTER COLUMN class_session_id DROP NOT NULL')
+    connection.exec_driver_sql('ALTER TABLE reminder DROP CONSTRAINT IF EXISTS reminder_class_or_standalone_check')
+    connection.exec_driver_sql('''
+        ALTER TABLE reminder ADD CONSTRAINT reminder_class_or_standalone_check CHECK (
+            (class_session_id IS NOT NULL AND course_id IS NOT NULL)
+            OR (class_session_id IS NULL AND course_id IS NULL)
+        )
+    ''')
+
+
 def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
@@ -36,6 +138,15 @@ def create_app(config_class=Config):
         from sqlalchemy import inspect
         inspector = inspect(db.engine)
         if 'class_session' in inspector.get_table_names():
+            from models import Reminder
+            Reminder.__table__.create(bind=db.engine, checkfirst=True)
+            if 'reminder' in inspector.get_table_names():
+                reminder_columns = inspector.get_columns('reminder')
+                with db.engine.begin() as connection:
+                    if db.engine.dialect.name == 'sqlite':
+                        _upgrade_sqlite_reminders(connection, reminder_columns)
+                    elif db.engine.dialect.name == 'postgresql':
+                        _upgrade_postgres_reminders(connection, reminder_columns)
             columns = {column['name'] for column in inspector.get_columns('class_session')}
             with db.engine.begin() as connection:
                 for column in ('start_time', 'end_time'):

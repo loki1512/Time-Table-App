@@ -182,6 +182,49 @@ class ClassNote(db.Model):
         }
 
 
+# ─── Reminder ────────────────────────────────────────────────────────────────
+
+class Reminder(db.Model):
+    __table_args__ = (
+        db.CheckConstraint(
+            '(class_session_id IS NOT NULL AND course_id IS NOT NULL) OR '
+            '(class_session_id IS NULL AND course_id IS NULL)',
+            name='reminder_class_or_standalone_check',
+        ),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), nullable=False)
+    course_id = db.Column(db.Integer, db.ForeignKey('course.id', ondelete='CASCADE'), nullable=True)
+    session_id = db.Column('class_session_id', db.Integer, db.ForeignKey('class_session.id', ondelete='CASCADE'), nullable=True)
+    reminder_date = db.Column(db.Date, nullable=False)
+    reminder_time = db.Column(db.Time, nullable=True)
+    reminder_type = db.Column(db.String(20), nullable=False)
+    remarks = db.Column(db.Text, nullable=False, default='')
+    is_public = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    user = db.relationship('User', backref='reminders')
+    course = db.relationship('Course')
+    session = db.relationship('ClassSession')
+
+    def to_dict(self, current_user_id=None, current_user_is_admin=False):
+        return {
+            'id': self.id,
+            'user_id': self.user_id,
+            'username': self.user.username,
+            'course_id': self.course_id,
+            'course': self.course.to_dict() if self.course else None,
+            'class_session_id': self.session_id,
+            'date': self.reminder_date.isoformat(),
+            'time': self.reminder_time.strftime('%H:%M') if self.reminder_time else '',
+            'class_title': self.session.subject_raw if self.session else '',
+            'reminder_type': self.reminder_type,
+            'remarks': self.remarks,
+            'is_public': self.is_public,
+            'can_manage': self.user_id == current_user_id or (self.is_public and current_user_is_admin),
+        }
+
+
 # ─── User Loader ──────────────────────────────────────────────────────────────
 
 @login_manager.user_loader

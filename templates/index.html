@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/style.css?v=4.3" />
+  <link rel="stylesheet" href="/static/css/style.css?v=4.5" />
 </head>
 <body>
   <!-- App Shell -->
@@ -400,7 +400,7 @@
     </div>
   </div>
 
-  <script src="/static/js/app.js?v=4.2"></script>
+  <script src="/static/js/app.js?v=4.5"></script>
   <script>
     // Register PWA Service Worker
     if ('serviceWorker' in navigator) {
@@ -462,6 +462,10 @@
         </button>
       </div>
 
+      <div class="cc-reminder-toolbar">
+        <button type="button" class="btn-reminder-add" onclick="openReminderEditor()">+ Reminder</button>
+        <span class="cc-reminder-feedback" id="reminderFeedback" role="status"></span>
+      </div>
       <div class="cc-stats-bar">
         <div class="cc-stat-item">
           <span class="cc-stat-count" id="ccTotalCount">0</span>
@@ -488,6 +492,54 @@
       <div class="cc-modal-body" id="ccModalBody">
         <!-- Classes rendered dynamically -->
       </div>
+    </div>
+  </div>
+
+  <!-- Reminder editor -->
+  <div id="reminderEditorOverlay" class="modal-overlay" onclick="if(event.target===this)closeReminderEditor()" role="dialog" aria-modal="true" aria-labelledby="reminderEditorTitle">
+    <div class="reminder-editor-modal">
+      <div class="reminder-editor-header">
+        <h3 id="reminderEditorTitle">Add Reminder</h3>
+        <button type="button" class="cc-close-btn" onclick="closeReminderEditor()" aria-label="Close reminder editor">×</button>
+      </div>
+      <form class="reminder-form" id="reminderForm" onsubmit="saveReminder(event)">
+        <label class="reminder-field">Reminder for
+          <select id="reminderKindSelect" onchange="updateReminderKindFields()">
+            <option value="class">Select Class</option>
+            <option value="off_class">Off Class Reminder</option>
+          </select>
+        </label>
+        <label class="reminder-field" id="reminderClassField">Class
+          <select id="reminderClassSelect" required></select>
+        </label>
+        <div class="reminder-date-grid" id="reminderDateFields" style="display:none">
+          <label class="reminder-field">Date
+            <input type="date" id="reminderDateInput">
+          </label>
+          <label class="reminder-field">Time <span class="reminder-optional">Optional</span>
+            <input type="time" id="reminderTimeInput">
+          </label>
+        </div>
+        <label class="reminder-field">Type
+          <select id="reminderTypeSelect" required>
+            <option value="Quiz">Quiz</option>
+            <option value="Presentation">Presentation</option>
+            <option value="Assignment">Assignment</option>
+            <option value="Others">Others</option>
+          </select>
+        </label>
+        <label class="reminder-field">Remarks / Syllabus
+          <textarea id="reminderRemarks" maxlength="2000" rows="3" placeholder="Add topics or a short note"></textarea>
+        </label>
+        {% if user.is_admin %}
+        <label class="reminder-public-toggle"><input type="checkbox" id="reminderPublic"> Make this reminder public</label>
+        {% endif %}
+        <div class="reminder-editor-feedback" id="reminderEditorFeedback" role="status"></div>
+        <div class="reminder-form-actions">
+          <button type="button" class="btn-reminder-cancel" onclick="closeReminderEditor()">Cancel</button>
+          <button type="submit" class="btn-reminder-add" id="reminderSubmitBtn">Add Reminder</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -12,6 +12,8 @@ const state = {
   calMonth: null,
   allSessions: {},   // date -> [sessions]  (populated by prefetch)
   courses: [],
+  reminders: [],
+  remindersLoadedAt: null,
   notifTimer: null,
   morningSentDate: null,       // date string when morning notif was last fired
 
@@ -244,6 +246,49 @@ async function ensureCoursesLoaded({ forceRefresh = false } = {}) {
   state.coursesCachedAt = Date.now();
 }
 
+async function loadReminders({ forceRefresh = false } = {}) {
+  if (state.remindersLoadedAt && !forceRefresh) return state.reminders;
+  state.reminders = await api('/api/reminders');
+  state.remindersLoadedAt = Date.now();
+  if (state.currentView === 'today') loadToday();
+  if (state.currentView === 'week') loadWeek();
+  if (state.currentView === 'calendar') _paintCalendar(new Date());
+  return state.reminders;
+}
+
+function reminderTileHtml(reminder, placement = 'target', compact = false) {
+  const courseColor = '#f59e0b';
+  const fallback = reminder.class_title || reminder.course?.short_name || reminder.course?.name || '';
+  const titleDetail = reminder.remarks || fallback;
+  const title = titleDetail ? `${reminder.reminder_type} - ${titleDetail}` : reminder.reminder_type;
+  const courseContext = reminder.course
+    ? `<div class="reminder-course-context">${escHtml(reminder.course.short_name || reminder.course.name)}</div>`
+    : '';
+  const timing = reminder.time ? formatTime(reminder.time) : '';
+  const when = placement === 'previous' ? `Tomorrow${timing ? ` · ${timing}` : ''}` : (timing || 'Reminder');
+  const visibility = reminder.is_public ? '<span class="reminder-public-badge">Public</span>' : '';
+  const owner = reminder.is_public && reminder.username ? `<span>${escHtml(reminder.username)}</span>` : '';
+  const actions = reminder.can_manage ? `<div class="reminder-actions"><button type="button" onclick="editReminder(${reminder.id},event)">Edit</button><button type="button" onclick="deleteReminder(${reminder.id},event)">Delete</button></div>` : '';
+  if (compact) return `
+    <div class="week-session-item reminder-week-item ${placement === 'previous' ? 'reminder-preview' : ''}" style="--reminder-color:${courseColor}">
+      <div class="week-session-time">${escHtml(when)} ${visibility}</div>
+      <div class="week-session-subject">${escHtml(title)}</div>
+      ${courseContext}
+      ${owner ? `<div class="reminder-week-owner">${owner}</div>` : ''}
+      ${actions}
+    </div>`;
+  return `
+    <div class="session-card reminder-session-card ${placement === 'previous' ? 'reminder-preview' : ''}" style="--reminder-color:${courseColor}">
+      <div class="session-time-col"><div class="session-time-slot">${escHtml(when)}</div></div>
+      <div class="session-body">
+        <div class="session-subject">${escHtml(title)}</div>
+        <div class="session-meta"><span class="reminder-type-badge">${escHtml(reminder.reminder_type)}</span>${visibility}${owner}</div>
+        ${courseContext}
+        ${actions}
+      </div>
+    </div>`;
+}
+
 // ─── TODAY / DAY NAVIGATION ───────────────────────────────────────────────────
 
 /**
@@ -314,11 +359,16 @@ function loadToday() { loadDay(state.todayOffset); }
 
 function renderTodaySessions(sessions, now) {
   sessions = [...sessions].sort((a, b) => sessionStartMinutes(a) - sessionStartMinutes(b));
+  const shownDate = fmt(now);
+  const tomorrowStr = fmt(addDays(toLocalDate(shownDate), 1));
+  const dayReminders = state.reminders.filter(r => r.date === shownDate);
+  const previousDayReminders = state.reminders.filter(r => r.date === tomorrowStr);
+  const reminderCards = dayReminders.map(r => reminderTileHtml(r)).join('') + previousDayReminders.map(r => reminderTileHtml(r, 'previous')).join('');
   const countEl = el('classCount');
   const realSessions = sessions.filter(s => !s.is_special);
   countEl.textContent = realSessions.length;
 
-  if (sessions.length === 0) {
+  if (sessions.length === 0 && !reminderCards) {
     el('todaySessions').innerHTML = `
       <div class="empty-state">
         <span class="empty-icon">🎉</span>
@@ -373,7 +423,7 @@ function renderTodaySessions(sessions, now) {
   } // close outer else (offset === 0 banner block)
 
   // Render session cards
-  el('todaySessions').innerHTML = sessions.map(s => {
+  el('todaySessions').innerHTML = dayReminders.map(r => reminderTileHtml(r)).join('') + sessions.map(s => {
     const st = sessionTimes(s);
     let stateClass = 'upcoming';
     let statusTag = '';
@@ -439,7 +489,7 @@ function renderTodaySessions(sessions, now) {
             </div>` : ''}
         </div>
       </div>`;
-  }).join('');
+  }).join('') + previousDayReminders.map(r => reminderTileHtml(r, 'previous')).join('');
 }
 
 function updateCountdown(session, now) {
@@ -525,9 +575,12 @@ function renderWeek(sessions, mon, sun, today) {
     const daySessions = byDate[dateStr] || [];
     const isToday = dateStr === fmt(today);
 
-    const sessionsHtml = daySessions.length === 0
-      ? '<div class="week-no-class">No classes</div>'
-      : [...daySessions].sort((a, b) => sessionStartMinutes(a) - sessionStartMinutes(b)).map(s => {
+    const dayReminders = state.reminders.filter(r => r.date === dateStr);
+    const previousReminders = state.reminders.filter(r => r.date === fmt(addDays(d, 1)));
+    const sessionsHtml = (daySessions.length === 0 && dayReminders.length === 0 && previousReminders.length === 0
+      ? '<div class="week-no-class">No classes</div>' : '')
+      + dayReminders.map(r => reminderTileHtml(r, 'target', true)).join('')
+      + [...daySessions].sort((a, b) => sessionStartMinutes(a) - sessionStartMinutes(b)).map(s => {
           const st = sessionTimes(s);
           const color = s.course?.color || '#6366f1';
           return `
@@ -535,7 +588,8 @@ function renderWeek(sessions, mon, sun, today) {
               <div class="week-session-time">${sessionTimeRange(s)}</div>
               <div class="week-session-subject">${escHtml(s.subject_raw || 'Class')}${s.is_off_slot ? '<span class="off-slot-mark">Off-slot</span>' : ''}</div>
             </div>`;
-        }).join('');
+        }).join('')
+      + previousReminders.map(r => reminderTileHtml(r, 'previous', true)).join('');
 
     return `
       <div class="week-day-card ${isToday ? 'week-day-today' : ''}">
@@ -625,12 +679,13 @@ function _paintCalendar(today) {
     const dateStr = fmt(date);
     const isToday = dateStr === fmt(today);
     const sessions = state.allSessions[dateStr] || [];
-    const dots = sessions.slice(0, 4).map(s => {
+    const reminders = state.reminders.filter(r => r.date === dateStr || r.date === fmt(addDays(date, 1)));
+    const dots = reminders.slice(0, 4).map(() => '<div class="cal-dot reminder-cal-dot"></div>').join('') + sessions.slice(0, Math.max(0, 4 - reminders.length)).map(s => {
       const color = s.course?.color || (s.is_special ? '#f59e0b' : '#6366f1');
       return `<div class="cal-dot" style="background:${color}"></div>`;
     }).join('');
     html += `
-      <div class="cal-day${isToday ? ' today' : ''}${sessions.length > 0 ? ' has-class' : ''}" onclick="showCalDay('${dateStr}')">
+      <div class="cal-day${isToday ? ' today' : ''}${sessions.length > 0 || reminders.length > 0 ? ' has-class' : ''}" onclick="showCalDay('${dateStr}')">
         <div class="cal-day-num">${d}</div>
         ${dots ? `<div class="cal-dots">${dots}</div>` : ''}
       </div>`;
@@ -641,12 +696,14 @@ function _paintCalendar(today) {
 
 function showCalDay(dateStr) {
   const sessions = state.allSessions[dateStr] || [];
+  const dayReminders = state.reminders.filter(r => r.date === dateStr);
+  const previousReminders = state.reminders.filter(r => r.date === fmt(addDays(toLocalDate(dateStr), 1)));
   const d = toLocalDate(dateStr);
   el('calDetailDate').textContent = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-  if (sessions.length === 0) {
+  if (sessions.length === 0 && dayReminders.length === 0 && previousReminders.length === 0) {
     el('calDetailSessions').innerHTML = '<div class="empty-state" style="padding:20px"><div class="empty-desc">No sessions on this day.</div></div>';
   } else {
-    el('calDetailSessions').innerHTML = [...sessions].sort((a, b) => sessionStartMinutes(a) - sessionStartMinutes(b)).map(s => {
+    el('calDetailSessions').innerHTML = dayReminders.map(r => reminderTileHtml(r, 'target', true)).join('') + [...sessions].sort((a, b) => sessionStartMinutes(a) - sessionStartMinutes(b)).map(s => {
       const st = sessionTimes(s);
       const color = s.course?.color || '#6366f1';
       return `
@@ -654,7 +711,7 @@ function showCalDay(dateStr) {
           <div class="week-session-time">${sessionTimeRange(s)}</div>
           <div class="week-session-subject">${escHtml(s.subject_raw || 'Class')}${s.is_off_slot ? '<span class="off-slot-mark">Off-slot</span>' : ''}</div>
         </div>`;
-    }).join('');
+    }).join('') + previousReminders.map(r => reminderTileHtml(r, 'previous', true)).join('');
   }
   el('calDetail').style.display = 'block';
   el('calDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1023,6 +1080,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ── Shell-first / waterfall strategy ────────────────────────────────────────
   // Stage 1: Render Today instantly (uses /api/today if cache cold)
   showView('today');
+  loadReminders().catch(() => {});
 
   // Stage 2 (next tick): load this week → Stage 3 (after week): full term.
   // This 3-stage pipeline means:
@@ -1456,6 +1514,118 @@ function filterCourseClasses(filterType) {
   renderCourseClassesList();
 }
 
+let currentReminderEditingId = null;
+
+function getCourseSessions(courseId) {
+  return Object.entries(state.allSessions).flatMap(([dateStr, sessions]) => sessions
+    .filter(s => Number(s.course?.id) === Number(courseId))
+    .map(s => ({ ...s, dateStr })))
+    .sort((a, b) => a.dateStr.localeCompare(b.dateStr) || sessionStartMinutes(a) - sessionStartMinutes(b));
+}
+
+function openReminderEditor(reminderId = null) {
+  const existing = reminderId == null ? null : state.reminders.find(r => Number(r.id) === Number(reminderId));
+  currentReminderEditingId = existing?.id ?? null;
+  if (existing) {
+    currentModalCourse = existing.course || null;
+    currentModalSessions = existing.course ? getCourseSessions(existing.course_id) : [];
+  }
+  const kindSelect = el('reminderKindSelect');
+  const classOption = kindSelect.querySelector('option[value="class"]');
+  const today = fmt(new Date());
+  const hasClassOptions = currentModalSessions.some(s => !s.is_special && (s.dateStr >= today || s.id === existing?.class_session_id));
+  classOption.disabled = !currentModalCourse || !hasClassOptions;
+  kindSelect.value = existing?.class_session_id ? 'class' : (existing ? 'off_class' : (currentModalCourse && hasClassOptions ? 'class' : 'off_class'));
+  el('reminderTypeSelect').value = existing?.reminder_type || 'Quiz';
+  el('reminderRemarks').value = existing?.remarks || '';
+  el('reminderDateInput').value = existing?.date || today;
+  el('reminderTimeInput').value = existing?.time || '';
+  if (el('reminderPublic')) el('reminderPublic').checked = Boolean(existing?.is_public);
+
+  const sessions = currentModalSessions.filter(s => !s.is_special && (s.dateStr >= today || s.id === existing?.class_session_id));
+  const classSelect = el('reminderClassSelect');
+  classSelect.innerHTML = sessions.map(s => {
+    const d = toLocalDate(s.dateStr);
+    const label = `${d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })} · ${sessionTimeRange(s)} · ${s.subject_raw || currentModalCourse?.name || 'Class'}`;
+    return `<option value="${Number(s.id)}">${escHtml(label)}</option>`;
+  }).join('');
+  if (existing?.class_session_id) classSelect.value = String(existing.class_session_id);
+  el('reminderEditorTitle').textContent = existing ? 'Edit Reminder' : 'Add Reminder';
+  el('reminderSubmitBtn').textContent = existing ? 'Save Changes' : 'Add Reminder';
+  el('reminderEditorFeedback').textContent = '';
+  el('reminderSubmitBtn').disabled = false;
+  updateReminderKindFields();
+  el('reminderEditorOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function editReminder(reminderId, event) {
+  event?.stopPropagation();
+  openReminderEditor(reminderId);
+}
+
+function updateReminderKindFields() {
+  const isClass = el('reminderKindSelect').value === 'class';
+  el('reminderClassField').style.display = isClass ? 'flex' : 'none';
+  el('reminderClassSelect').required = isClass;
+  el('reminderDateFields').style.display = isClass ? 'none' : 'grid';
+  el('reminderDateInput').required = !isClass;
+}
+
+function closeReminderEditor() {
+  el('reminderEditorOverlay')?.classList.remove('show');
+  document.body.style.overflow = el('courseClassesOverlay')?.classList.contains('show') ? 'hidden' : '';
+}
+
+async function saveReminder(event) {
+  event.preventDefault();
+  const submit = el('reminderSubmitBtn');
+  const feedback = el('reminderEditorFeedback');
+  submit.disabled = true;
+  try {
+    const kind = el('reminderKindSelect').value;
+    const payload = {
+      reminder_kind: kind,
+      reminder_type: el('reminderTypeSelect').value,
+      remarks: el('reminderRemarks').value,
+      is_public: Boolean(el('reminderPublic')?.checked),
+    };
+    if (kind === 'class') {
+      payload.course_id = currentModalCourse.id;
+      payload.class_session_id = Number(el('reminderClassSelect').value);
+    } else {
+      payload.reminder_date = el('reminderDateInput').value;
+      payload.reminder_time = el('reminderTimeInput').value;
+    }
+    const url = currentReminderEditingId ? `/api/reminders/${currentReminderEditingId}` : '/api/reminders';
+    await api(url, { method: currentReminderEditingId ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+    closeReminderEditor();
+    state.remindersLoadedAt = null;
+    await loadReminders({ forceRefresh: true });
+    if (el('ccModalBody')) renderCourseClassesList();
+    showToast(currentReminderEditingId ? 'Reminder updated' : 'Reminder added', 'success');
+    currentReminderEditingId = null;
+  } catch (error) {
+    feedback.textContent = error.message || 'Could not save reminder';
+    showToast(error.message || 'Could not save reminder', 'error');
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+async function deleteReminder(reminderId, event) {
+  event?.stopPropagation();
+  if (!confirm('Delete this reminder?')) return;
+  try {
+    await api(`/api/reminders/${reminderId}`, { method: 'DELETE' });
+    state.remindersLoadedAt = null;
+    await loadReminders({ forceRefresh: true });
+    showToast('Reminder deleted', 'success');
+  } catch (error) {
+    showToast(error.message || 'Could not delete reminder', 'error');
+  }
+}
+
 function renderCourseClassesList() {
   const body = el('ccModalBody');
   if (!body) return;
@@ -1566,7 +1736,8 @@ function closeCourseClassesModal() {
 // Close on Escape key
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
-    closeCourseClassesModal();
+    if (el('reminderEditorOverlay')?.classList.contains('show')) closeReminderEditor();
+    else closeCourseClassesModal();
   }
 });
 
@@ -1855,6 +2026,7 @@ function closeClassNotesModal() {
 // Extend Escape key handler for new modals
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
+    if (el('reminderEditorOverlay')?.classList.contains('show')) { closeReminderEditor(); return; }
     if (el('classNotesOverlay')?.classList.contains('show')) { closeClassNotesModal(); return; }
     if (el('courseNotesOverlay')?.classList.contains('show')) { closeCourseNotesModal(); return; }
   }
