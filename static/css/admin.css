@@ -721,3 +721,124 @@ a.acc-link-tag:hover {
   border-radius: var(--radius-sm);
   padding: 6px 10px;
 }
+
+/* ─── GOOGLE OAUTH SYNC CARD ────────────────────────────────────────────────── */
+.oauth-sync-card {
+  grid-column: 1 / -1;
+}
+
+.oauth-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.oauth-status-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+}
+.oauth-status-badge.connected {
+  background: rgba(16,185,129,0.14);
+  border-color: rgba(16,185,129,0.35);
+  color: var(--success);
+}
+.oauth-status-badge.disconnected {
+  background: rgba(245,158,11,0.12);
+  border-color: rgba(245,158,11,0.3);
+  color: var(--warning);
+}
+
+.oauth-alert-box {
+  background: rgba(245,158,11,0.1);
+  border: 1px solid rgba(245,158,11,0.28);
+  color: var(--warning);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.oauth-redirect-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 12px;
+}
+.oauth-redirect-label {
+  color: var(--text-2);
+  font-weight: 600;
+}
+.oauth-redirect-box code {
+  color: var(--text);
+  background: rgba(255,255,255,0.06);
+  padding: 2px 6px;
+  border-radius: 4px;
+  word-break: break-all;
+  flex: 1;
+  min-width: 180px;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.oauth-config-grid,
+.oauth-sources-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.oauth-connect-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-bottom: 2px;
+}
+
+.oauth-disconnect-btn {
+  color: var(--danger);
+  border-color: rgba(239,68,68,0.3);
+}
+
+.oauth-env-hint {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--success);
+  margin-left: 6px;
+}
+
+.oauth-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.oauth-sync-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.oauth-cohort-select {
+  width: auto;
+  min-width: 175px;
+}

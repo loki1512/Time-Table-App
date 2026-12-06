@@ -6,15 +6,29 @@ Every route here enforces current_user.is_admin.
 """
 
 import io
+import json
 import os
-from datetime import datetime
+import secrets
+from datetime import datetime, timedelta, timezone
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, redirect, url_for, session, flash
 from flask_login import login_required, current_user
 
 from extensions import db
-from models import Course, ClassSession, TimeSlot, User, Notification
-from helpers import import_excel, parse_session_time_range
+from models import Course, ClassSession, TimeSlot, User, Notification, GoogleOAuthCredential
+from helpers import (
+    GOOGLE_OAUTH_SCOPES,
+    get_effective_allowed_domain,
+    get_google_oauth_credential,
+    get_or_create_google_oauth_credential,
+    import_excel,
+    normalize_domain,
+    parse_session_time_range,
+    resolve_sync_source,
+)
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -319,7 +333,7 @@ def admin_upload_excel():
 @admin_bp.route('/api/admin/sync-google-sheet', methods=['POST'])
 @login_required
 def admin_sync_google_sheet():
-    """Fetch timetable from Google Apps Script Web App proxy or direct export link."""
+    """Fetch timetable from Google Drive (OAuth) or Apps Script Web App proxy."""
     from helpers import sync_from_google_sheet
 
     err = _require_admin()
@@ -333,16 +347,15 @@ def admin_sync_google_sheet():
         return jsonify({'error': 'Invalid cohort'}), 400
 
     if cohort is None and not sync_url:
-        from config import Config
         results = []
-        if Config.GOOGLE_SHEET_SYNC_URL:
+        if resolve_sync_source(cohort='PGP1'):
             results.append(sync_from_google_sheet(cohort='PGP1'))
-        if Config.GOOGLE_SHEET_SYNC_URL_PGP2:
+        if resolve_sync_source(cohort='PGP2'):
             results.append(sync_from_google_sheet(cohort='PGP2'))
         if results and all(success for success, _ in results):
             return jsonify({'success': True, 'message': 'Timetables synced for configured cohorts.'})
         failures = [msg for success, msg in results if not success]
-        return jsonify({'error': '; '.join(failures) if failures else 'No cohort sync URLs are configured.'}), 400
+        return jsonify({'error': '; '.join(failures) if failures else 'No cohort sync sources are configured.'}), 400
 
     success, msg = sync_from_google_sheet(sync_url, cohort=cohort or 'PGP1')
     if success:
@@ -353,19 +366,272 @@ def admin_sync_google_sheet():
 @admin_bp.route('/api/admin/sync-status', methods=['GET'])
 @login_required
 def admin_sync_status():
-    """Return whether server has a default GOOGLE_SHEET_SYNC_URL configured and its value."""
-    import os
+    """Return whether server has default/DB sync sources configured."""
     from config import Config
     err = _require_admin()
     if err:
         return err
-    env_url = os.environ.get('GOOGLE_SHEET_SYNC_URL', '').strip() or Config.GOOGLE_SHEET_SYNC_URL
-    env_url_pgp2 = os.environ.get('GOOGLE_SHEET_SYNC_URL_PGP2', '').strip() or Config.GOOGLE_SHEET_SYNC_URL_PGP2
+    pgp1_src = resolve_sync_source(cohort='PGP1')
+    pgp2_src = resolve_sync_source(cohort='PGP2')
     return jsonify({
-        'configured': bool(env_url or env_url_pgp2),
-        'url': env_url,
-        'pgp2_configured': bool(env_url_pgp2),
+        'configured': bool(pgp1_src or pgp2_src),
+        'url': pgp1_src,
+        'pgp1_configured': bool(pgp1_src),
+        'pgp2_configured': bool(pgp2_src),
+        'env_pgp1_configured': bool(Config.GOOGLE_SHEET_SYNC_URL),
+        'env_pgp2_configured': bool(Config.GOOGLE_SHEET_SYNC_URL_PGP2),
     })
+
+
+def _get_google_redirect_uri():
+    """Build the OAuth callback URL, honoring proxy headers on Render."""
+    from config import Config
+    if Config.GOOGLE_OAUTH_REDIRECT_URI:
+        return Config.GOOGLE_OAUTH_REDIRECT_URI.strip()
+    proto = (request.headers.get('X-Forwarded-Proto') or request.scheme or 'http').split(',')[0].strip()
+    host = (request.headers.get('X-Forwarded-Host') or request.host).split(',')[0].strip()
+    return f'{proto}://{host}/api/admin/google-oauth/callback'
+
+
+def _admin_import_redirect(**params):
+    """Redirect back to the Admin Import & Sync page with optional query flags."""
+    query = urlencode({'view': 'import', **{k: v for k, v in params.items() if v}})
+    return redirect(f"{url_for('main.admin')}?{query}")
+
+
+@admin_bp.route('/api/admin/google-oauth/status', methods=['GET'])
+@login_required
+def admin_google_oauth_status():
+    """Return Google OAuth connection & sync configuration status."""
+    from config import Config
+    err = _require_admin()
+    if err:
+        return err
+
+    cred = get_google_oauth_credential()
+    status_data = cred.to_status_dict() if cred else {
+        'connected': False,
+        'email': '',
+        'hosted_domain': '',
+        'allowed_domain': '',
+        'pgp1_sheet_source': '',
+        'pgp2_sheet_source': '',
+        'scopes': '',
+        'updated_at': None,
+    }
+    status_data.update({
+        'client_configured': bool(Config.GOOGLE_OAUTH_CLIENT_ID and Config.GOOGLE_OAUTH_CLIENT_SECRET),
+        'allowed_domain': get_effective_allowed_domain(cred),
+        'default_allowed_domain': normalize_domain(Config.GOOGLE_OAUTH_ALLOWED_DOMAIN),
+        'env_pgp1_configured': bool(Config.GOOGLE_SHEET_SYNC_URL),
+        'env_pgp2_configured': bool(Config.GOOGLE_SHEET_SYNC_URL_PGP2),
+        'redirect_uri': _get_google_redirect_uri(),
+    })
+    return jsonify(status_data)
+
+
+@admin_bp.route('/api/admin/google-oauth/config', methods=['POST'])
+@login_required
+def admin_google_oauth_config():
+    """Save allowed institution domain and PGP1/PGP2 Google Sheet sources."""
+    err = _require_admin()
+    if err:
+        return err
+
+    data = request.get_json(silent=True) or {}
+    cred = get_or_create_google_oauth_credential()
+
+    if 'allowed_domain' in data:
+        new_domain = normalize_domain(data.get('allowed_domain'))
+        if cred.is_connected and new_domain:
+            email_lower = (cred.email or '').lower()
+            hd_lower = (cred.hosted_domain or '').lower()
+            if not email_lower.endswith(f'@{new_domain}') or (hd_lower and hd_lower != new_domain):
+                db.session.rollback()
+                return jsonify({
+                    'error': f'Connected account ({cred.email}) does not match @{new_domain}. Disconnect it before changing the domain.'
+                }), 400
+        cred.allowed_domain = new_domain
+
+    if 'pgp1_sheet_source' in data:
+        cred.pgp1_sheet_source = (data.get('pgp1_sheet_source') or '').strip() or None
+    if 'pgp2_sheet_source' in data:
+        cred.pgp2_sheet_source = (data.get('pgp2_sheet_source') or '').strip() or None
+
+    cred.updated_at = datetime.now(timezone.utc)
+    db.session.commit()
+    return jsonify({'success': True, 'message': 'Google sync settings saved.'})
+
+
+@admin_bp.route('/api/admin/google-oauth/authorize', methods=['GET'])
+@login_required
+def admin_google_oauth_authorize():
+    """Initiate Google OAuth 2.0 authorization code flow for institution-only sync."""
+    from config import Config
+    if not current_user.is_admin:
+        flash('Admin access required', 'error')
+        return redirect(url_for('main.index'))
+
+    if not Config.GOOGLE_OAUTH_CLIENT_ID or not Config.GOOGLE_OAUTH_CLIENT_SECRET:
+        return _admin_import_redirect(
+            oauth_error='GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET must be set on the server first.'
+        )
+
+    cred = get_google_oauth_credential()
+    allowed_domain = get_effective_allowed_domain(cred)
+
+    state = secrets.token_urlsafe(32)
+    session['google_oauth_state'] = state
+
+    params = {
+        'client_id': Config.GOOGLE_OAUTH_CLIENT_ID,
+        'redirect_uri': _get_google_redirect_uri(),
+        'response_type': 'code',
+        'scope': ' '.join(GOOGLE_OAUTH_SCOPES),
+        'access_type': 'offline',
+        'prompt': 'consent',
+        'include_granted_scopes': 'true',
+        'state': state,
+    }
+    if allowed_domain:
+        params['hd'] = allowed_domain
+
+    return redirect(f'https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}')
+
+
+@admin_bp.route('/api/admin/google-oauth/callback', methods=['GET'])
+@login_required
+def admin_google_oauth_callback():
+    """Handle Google OAuth callback, verify institution domain, and persist tokens."""
+    from config import Config
+    if not current_user.is_admin:
+        flash('Admin access required', 'error')
+        return redirect(url_for('main.index'))
+
+    oauth_error = request.args.get('error')
+    if oauth_error:
+        return _admin_import_redirect(oauth_error=f'Google sign-in canceled or failed: {oauth_error}')
+
+    expected_state = session.pop('google_oauth_state', None)
+    received_state = request.args.get('state')
+    if not expected_state or not received_state or not secrets.compare_digest(expected_state, received_state):
+        return _admin_import_redirect(oauth_error='Invalid OAuth state. Please try connecting again.')
+
+    code = request.args.get('code', '').strip()
+    if not code:
+        return _admin_import_redirect(oauth_error='Missing authorization code from Google.')
+
+    if not Config.GOOGLE_OAUTH_CLIENT_ID or not Config.GOOGLE_OAUTH_CLIENT_SECRET:
+        return _admin_import_redirect(oauth_error='Server Google OAuth client credentials are missing.')
+
+    try:
+        token_payload = urlencode({
+            'code': code,
+            'client_id': Config.GOOGLE_OAUTH_CLIENT_ID,
+            'client_secret': Config.GOOGLE_OAUTH_CLIENT_SECRET,
+            'redirect_uri': _get_google_redirect_uri(),
+            'grant_type': 'authorization_code',
+        }).encode('utf-8')
+        token_req = Request(
+            'https://oauth2.googleapis.com/token',
+            data=token_payload,
+            headers={'Content-Type': 'application/x-www-form-urlencoded'},
+            method='POST',
+        )
+        with urlopen(token_req, timeout=20) as resp:
+            token_data = json.loads(resp.read().decode('utf-8'))
+    except HTTPError as err:
+        body = err.read().decode('utf-8', errors='ignore')
+        return _admin_import_redirect(oauth_error=f'Token exchange failed ({err.code}): {body[:160]}')
+    except Exception as err:
+        return _admin_import_redirect(oauth_error=f'Token exchange error: {err}')
+
+    access_token = token_data.get('access_token')
+    refresh_token = token_data.get('refresh_token')
+    if not access_token:
+        return _admin_import_redirect(oauth_error='Google did not return an access token.')
+
+    try:
+        info_req = Request(
+            'https://www.googleapis.com/oauth2/v2/userinfo',
+            headers={'Authorization': f'Bearer {access_token}'},
+        )
+        with urlopen(info_req, timeout=20) as resp:
+            user_info = json.loads(resp.read().decode('utf-8'))
+    except Exception as err:
+        return _admin_import_redirect(oauth_error=f'Failed to verify Google account profile: {err}')
+
+    email = (user_info.get('email') or '').strip()
+    verified_email = bool(user_info.get('verified_email', True))
+    hosted_domain = normalize_domain(user_info.get('hd'))
+    if not email or not verified_email:
+        return _admin_import_redirect(oauth_error='A verified Google email address is required.')
+
+    cred = get_or_create_google_oauth_credential()
+    allowed_domain = get_effective_allowed_domain(cred)
+    if allowed_domain:
+        email_domain = email.lower().rsplit('@', 1)[-1] if '@' in email else ''
+        if email_domain != allowed_domain or (hosted_domain and hosted_domain != allowed_domain):
+            db.session.rollback()
+            return _admin_import_redirect(
+                oauth_error=f'Access restricted: "{email}" is not in institution domain @{allowed_domain}.'
+            )
+
+    if not refresh_token and not cred.refresh_token:
+        db.session.rollback()
+        return _admin_import_redirect(
+            oauth_error='Google did not return a refresh token. Revoke app access in your Google Account and reconnect.'
+        )
+
+    now_utc = datetime.now(timezone.utc)
+    expires_in = int(token_data.get('expires_in', 3600))
+    cred.email = email
+    cred.hosted_domain = hosted_domain or (email.lower().rsplit('@', 1)[-1] if '@' in email else '')
+    cred.access_token = access_token
+    if refresh_token:
+        cred.refresh_token = refresh_token
+    cred.token_expiry = now_utc + timedelta(seconds=expires_in)
+    cred.scopes = token_data.get('scope') or ' '.join(GOOGLE_OAUTH_SCOPES)
+    cred.connected_by_id = current_user.id
+    cred.updated_at = now_utc
+    db.session.commit()
+
+    return _admin_import_redirect(oauth='connected')
+
+
+@admin_bp.route('/api/admin/google-oauth/disconnect', methods=['POST'])
+@login_required
+def admin_google_oauth_disconnect():
+    """Disconnect Google OAuth tokens while keeping saved sheet sources."""
+    err = _require_admin()
+    if err:
+        return err
+
+    cred = get_google_oauth_credential()
+    if cred:
+        token_to_revoke = cred.refresh_token or cred.access_token
+        if token_to_revoke:
+            try:
+                revoke_req = Request(
+                    f'https://oauth2.googleapis.com/revoke?{urlencode({"token": token_to_revoke})}',
+                    data=b'',
+                    headers={'Content-Type': 'application/x-www-form-urlencoded'},
+                    method='POST',
+                )
+                urlopen(revoke_req, timeout=10).close()
+            except Exception:
+                pass
+        cred.email = None
+        cred.hosted_domain = None
+        cred.access_token = None
+        cred.refresh_token = None
+        cred.token_expiry = None
+        cred.scopes = None
+        cred.connected_by_id = None
+        cred.updated_at = datetime.now(timezone.utc)
+        db.session.commit()
+
+    return jsonify({'success': True, 'message': 'Google account disconnected.'})
 
 
 @admin_bp.route('/api/admin/notification-subscribers-count', methods=['GET'])

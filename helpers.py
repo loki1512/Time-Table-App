@@ -344,50 +344,238 @@ def import_excel(source, cohort='PGP1'):
     _mark_synced()
 
 
-# ─── Google Sheets Sync & Scheduler ───────────────────────────────────────────
+# ─── Google OAuth & Sheets Sync Helpers ───────────────────────────────────────
 
-def sync_from_google_sheet(sync_url=None, cohort='PGP1'):
-    """Fetch timetable from Google Apps Script Web App proxy or direct export link."""
-    import base64
-    import io
+GOOGLE_OAUTH_SCOPES = [
+    'openid',
+    'email',
+    'profile',
+    'https://www.googleapis.com/auth/drive.readonly',
+]
+
+
+def get_google_oauth_credential():
+    """Return the singleton GoogleOAuthCredential row, or None."""
+    from models import GoogleOAuthCredential
+    return GoogleOAuthCredential.query.filter_by(provider='google').first()
+
+
+def get_or_create_google_oauth_credential():
+    """Return the singleton GoogleOAuthCredential row, creating it if absent."""
+    from models import GoogleOAuthCredential
+    cred = get_google_oauth_credential()
+    if not cred:
+        cred = GoogleOAuthCredential(provider='google')
+        db.session.add(cred)
+        db.session.flush()
+    return cred
+
+
+def normalize_domain(domain_str):
+    """Normalize an allowed Workspace domain (strip whitespace, @, lowercase)."""
+    return (domain_str or '').strip().lstrip('@').lower()
+
+
+def get_effective_allowed_domain(cred=None):
+    """Return the institution domain restriction (DB overrides Config default)."""
+    from config import Config
+    if cred is None:
+        cred = get_google_oauth_credential()
+    if cred is not None and cred.allowed_domain is not None:
+        return normalize_domain(cred.allowed_domain)
+    return normalize_domain(Config.GOOGLE_OAUTH_ALLOWED_DOMAIN)
+
+
+def extract_google_sheet_id(source):
+    """Extract Google Drive/Sheets file ID from a URL or bare ID.
+
+    Returns None if the input is an Apps Script URL or not a Drive file ID.
+    """
+    value = (source or '').strip()
+    if not value:
+        return None
+    if 'script.google.com' in value.lower():
+        return None
+
+    m = re.search(r'docs\.google\.com/spreadsheets/d/([a-zA-Z0-9_-]+)', value)
+    if m:
+        return m.group(1)
+
+    m = re.search(r'drive\.google\.com/(?:file/d/|open\?id=)([a-zA-Z0-9_-]+)', value)
+    if m:
+        return m.group(1)
+
+    if '://' not in value and re.fullmatch(r'[a-zA-Z0-9_-]{20,}', value):
+        return value
+
+    return None
+
+
+def resolve_sync_source(sync_url=None, cohort='PGP1'):
+    """Resolve the timetable source (URL or Sheet ID) for the given cohort."""
     import os
-    from urllib.request import urlopen, Request
     from config import Config
 
-    env_name = 'GOOGLE_SHEET_SYNC_URL_PGP2' if cohort == 'PGP2' else 'GOOGLE_SHEET_SYNC_URL'
-    configured_url = getattr(Config, env_name, '')
-    raw_url = (sync_url or '').strip() or os.environ.get(env_name, '').strip() or configured_url
-    if not raw_url:
-        return False, "Google Sheet Sync URL is not configured. Set GOOGLE_SHEET_SYNC_URL in env or enter the URL in Admin."
+    explicit = (sync_url or '').strip()
+    if explicit:
+        return explicit
 
-    # Sanitize URL: remove any accidental newlines, carriage returns, or spaces from copy-paste
-    url = raw_url.replace('\n', '').replace('\r', '').replace(' ', '').strip()
+    cred = get_google_oauth_credential()
+    if cred:
+        db_source = (cred.pgp2_sheet_source if cohort == 'PGP2' else cred.pgp1_sheet_source) or ''
+        if db_source.strip():
+            return db_source.strip()
+
+    env_name = 'GOOGLE_SHEET_SYNC_URL_PGP2' if cohort == 'PGP2' else 'GOOGLE_SHEET_SYNC_URL'
+    return (os.environ.get(env_name, '').strip() or getattr(Config, env_name, '') or '').strip()
+
+
+def refresh_google_access_token(cred):
+    """Return a valid Google OAuth access token, refreshing via refresh_token if needed."""
+    import json
+    from datetime import timedelta, timezone
+    from urllib.error import HTTPError
+    from urllib.parse import urlencode
+    from urllib.request import Request, urlopen
+    from config import Config
+
+    if not cred or not cred.refresh_token:
+        raise RuntimeError('Google OAuth is not connected. Connect an institution account in Admin -> Import.')
+
+    now_utc = datetime.now(timezone.utc)
+    expiry = cred.token_expiry
+    if expiry is not None and expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+
+    if cred.access_token and expiry and expiry > (now_utc + timedelta(seconds=60)):
+        return cred.access_token
+
+    if not Config.GOOGLE_OAUTH_CLIENT_ID or not Config.GOOGLE_OAUTH_CLIENT_SECRET:
+        raise RuntimeError('GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET are not configured on the server.')
+
+    payload = urlencode({
+        'client_id': Config.GOOGLE_OAUTH_CLIENT_ID,
+        'client_secret': Config.GOOGLE_OAUTH_CLIENT_SECRET,
+        'refresh_token': cred.refresh_token,
+        'grant_type': 'refresh_token',
+    }).encode('utf-8')
+
+    req = Request(
+        'https://oauth2.googleapis.com/token',
+        data=payload,
+        headers={'Content-Type': 'application/x-www-form-urlencoded'},
+        method='POST',
+    )
+    try:
+        with urlopen(req, timeout=20) as resp:
+            token_data = json.loads(resp.read().decode('utf-8'))
+    except HTTPError as err:
+        err_body = err.read().decode('utf-8', errors='ignore')
+        raise RuntimeError(f'Failed to refresh Google OAuth token ({err.code}). Please reconnect Google OAuth. {err_body[:200]}')
+
+    access_token = token_data.get('access_token')
+    if not access_token:
+        raise RuntimeError('Google token refresh returned no access_token. Please reconnect Google OAuth.')
+
+    expires_in = int(token_data.get('expires_in', 3600))
+    cred.access_token = access_token
+    cred.token_expiry = now_utc + timedelta(seconds=expires_in)
+    cred.updated_at = now_utc
+    db.session.commit()
+    return access_token
+
+
+def _decode_xlsx_payload(content):
+    """Return raw .xlsx bytes from either direct PK bytes or base64-encoded content."""
+    import base64
+
+    if content.startswith(b'PK'):
+        return content
+    try:
+        decoded = base64.b64decode(content, validate=True)
+        if decoded.startswith(b'PK'):
+            return decoded
+    except Exception:
+        pass
+    return None
+
+
+def sync_from_google_sheet(sync_url=None, cohort='PGP1'):
+    """Fetch timetable from Google Drive (via OAuth) or Apps Script Web App proxy."""
+    import io
+    from urllib.error import HTTPError
+    from urllib.request import urlopen, Request
+
+    raw_source = resolve_sync_source(sync_url=sync_url, cohort=cohort)
+    if not raw_source:
+        return False, f"No Google Sheet source is configured for {cohort}. Set it in Admin -> Import."
+
+    file_id = extract_google_sheet_id(raw_source)
+    cred = get_google_oauth_credential()
 
     try:
-        req = Request(
-            url,
-            headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
-        )
-        with urlopen(req, timeout=45) as resp:
-            content = resp.read()
+        if file_id:
+            if not cred or not cred.refresh_token:
+                return False, "Google OAuth is not connected. Connect your institution Google account on the Sync page first."
+            access_token = refresh_google_access_token(cred)
+            export_url = (
+                f'https://www.googleapis.com/drive/v3/files/{file_id}/export'
+                '?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            )
+            req = Request(
+                export_url,
+                headers={
+                    'Authorization': f'Bearer {access_token}',
+                    'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                },
+            )
+            try:
+                with urlopen(req, timeout=45) as resp:
+                    content = resp.read()
+            except HTTPError as err:
+                err_text = err.read().decode('utf-8', errors='ignore')
+                # If the Drive file is an uploaded .xlsx binary (not a native Google Sheet),
+                # Drive export returns 403 fileNotExportable — download directly via alt=media.
+                if err.code in (400, 403) and ('fileNotExportable' in err_text or 'Docs Editors' in err_text):
+                    media_url = f'https://www.googleapis.com/drive/v3/files/{file_id}?alt=media&supportsAllDrives=true'
+                    media_req = Request(media_url, headers={'Authorization': f'Bearer {access_token}'})
+                    with urlopen(media_req, timeout=45) as media_resp:
+                        content = media_resp.read()
+                elif err.code in (401, 403):
+                    return False, f"Google Drive access denied ({err.code}). Ensure {cred.email} has access to this sheet."
+                elif err.code == 404:
+                    return False, "Google Sheet not found (404). Check the Sheet URL / ID and sharing permissions."
+                else:
+                    return False, f"Google Drive export failed ({err.code}): {err_text[:200]}"
+            file_bytes = _decode_xlsx_payload(content)
+            if not file_bytes:
+                return False, "Google Drive export did not return a valid .xlsx workbook."
+        else:
+            # Apps Script Web App or direct HTTPS export URL
+            url = raw_source.replace('\n', '').replace('\r', '').replace(' ', '').strip()
+            headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
+            if cred and cred.refresh_token:
+                access_token = refresh_google_access_token(cred)
+                headers['Authorization'] = f'Bearer {access_token}'
 
-        file_bytes = None
-        try:
-            decoded = base64.b64decode(content, validate=True)
-            if decoded.startswith(b'PK'):  # Standard zip/xlsx header
-                file_bytes = decoded
-        except Exception:
-            pass
+            req = Request(url, headers=headers)
+            with urlopen(req, timeout=45) as resp:
+                content = resp.read()
 
-        if not file_bytes:
-            if content.startswith(b'PK'):
-                file_bytes = content
-            else:
-                return False, "Invalid response from Google Sheets proxy. Verify the script URL and permissions."
+            file_bytes = _decode_xlsx_payload(content)
+            if not file_bytes:
+                head = content[:256].lower()
+                if b'<html' in head or b'<!doctype' in head:
+                    return False, (
+                        "Google returned an HTML sign-in/permission page instead of timetable data. "
+                        "For institution-only sheets, paste the Google Sheet URL (docs.google.com/spreadsheets/d/...) "
+                        "with Google OAuth connected rather than an Apps Script URL."
+                    )
+                return False, "Invalid response from Google Sheets proxy. Verify the URL and permissions."
 
         stream = io.BytesIO(file_bytes)
         import_excel(stream, cohort=cohort)  # import_excel calls _mark_synced internally
-        return True, "Timetable successfully synced from Google Sheet!"
+        return True, f"Timetable ({cohort}) successfully synced from Google!"
     except Exception as e:
         return False, f"Failed to sync: {str(e)}"
 
@@ -464,14 +652,15 @@ def start_morning_scheduler(app):
 
                 # ── 1. Google Sheet Auto-Sync ─────────────────────────────────
                 if now_ist.hour >= 6 and last_synced_date != today_str:
-                    from config import Config
-                    if Config.GOOGLE_SHEET_SYNC_URL or Config.GOOGLE_SHEET_SYNC_URL_PGP2:
-                        with app.app_context():
+                    with app.app_context():
+                        pgp1_src = resolve_sync_source(cohort='PGP1')
+                        pgp2_src = resolve_sync_source(cohort='PGP2')
+                        if pgp1_src or pgp2_src:
                             print(f'[AUTO-SYNC] [{now_ist.strftime("%Y-%m-%d %H:%M:%S")}] Running daily morning timetable sync...')
                             results = []
-                            if Config.GOOGLE_SHEET_SYNC_URL:
+                            if pgp1_src:
                                 results.append(sync_from_google_sheet(cohort='PGP1'))
-                            if Config.GOOGLE_SHEET_SYNC_URL_PGP2:
+                            if pgp2_src:
                                 results.append(sync_from_google_sheet(cohort='PGP2'))
                             for success, msg in results:
                                 print(f'[AUTO-SYNC] Result: {msg}')

@@ -137,9 +137,11 @@ def create_app(config_class=Config):
     with app.app_context():
         from sqlalchemy import inspect
         inspector = inspect(db.engine)
-        from models import UserSelectedCourse
+        from models import UserSelectedCourse, GoogleOAuthCredential
         if {'user', 'course'}.issubset(set(inspector.get_table_names())):
             UserSelectedCourse.__table__.create(bind=db.engine, checkfirst=True)
+        if 'user' in inspector.get_table_names():
+            GoogleOAuthCredential.__table__.create(bind=db.engine, checkfirst=True)
         if 'user' in inspector.get_table_names():
             user_columns = {column['name'] for column in inspector.get_columns('user')}
             with db.engine.begin() as connection:

@@ -657,7 +657,7 @@ function togglePwd(inputId, btn) {
     : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
 }
 
-// ─── IMPORT EXCEL ─────────────────────────────────────────────────────────────
+// ─── IMPORT EXCEL & GOOGLE OAUTH SYNC ─────────────────────────────────────────
 async function loadExcelFiles() {
   const select = el('excelFileSelect');
   if (select) {
@@ -674,44 +674,144 @@ async function loadExcelFiles() {
     }
   }
 
-  // Check server-side Google Sync configuration
+  await loadGoogleOAuthStatus();
+}
+
+async function loadGoogleOAuthStatus() {
+  const badge = el('oauthConnectionBadge');
+  const missingBanner = el('oauthClientMissingBanner');
+  const redirectEl = el('oauthRedirectUriText');
+  const domainInput = el('oauthAllowedDomain');
+  const pgp1Input = el('oauthPgp1Source');
+  const pgp2Input = el('oauthPgp2Source');
+  const pgp1Hint = el('oauthPgp1EnvHint');
+  const pgp2Hint = el('oauthPgp2EnvHint');
+  const connectBtn = el('oauthConnectBtn');
+  const disconnectBtn = el('oauthDisconnectBtn');
+
   try {
-    const status = await api('/api/admin/sync-status');
-    const indicator = el('syncStatusIndicator');
-    const syncInput = el('googleSyncUrlInput');
-    if (status.configured) {
-      if (indicator) indicator.style.display = 'block';
-      if (syncInput && status.url) {
-        syncInput.value = status.url;
+    const data = await api('/api/admin/google-oauth/status');
+    if (redirectEl) redirectEl.textContent = data.redirect_uri || '';
+    if (domainInput) domainInput.value = data.allowed_domain || '';
+    if (pgp1Input) pgp1Input.value = data.pgp1_sheet_source || '';
+    if (pgp2Input) pgp2Input.value = data.pgp2_sheet_source || '';
+    if (pgp1Hint) pgp1Hint.textContent = (!data.pgp1_sheet_source && data.env_pgp1_configured) ? '(env fallback active)' : '';
+    if (pgp2Hint) pgp2Hint.textContent = (!data.pgp2_sheet_source && data.env_pgp2_configured) ? '(env fallback active)' : '';
+
+    if (missingBanner) {
+      missingBanner.style.display = data.client_configured ? 'none' : 'block';
+    }
+    if (connectBtn) {
+      connectBtn.disabled = !data.client_configured;
+      connectBtn.textContent = data.connected ? 'Reconnect Google Account' : 'Connect Institution Google';
+    }
+    if (disconnectBtn) {
+      disconnectBtn.style.display = data.connected ? 'inline-flex' : 'none';
+    }
+    if (badge) {
+      if (data.connected) {
+        badge.className = 'oauth-status-badge connected';
+        badge.textContent = `Connected: ${data.email}`;
+      } else {
+        badge.className = 'oauth-status-badge disconnected';
+        badge.textContent = data.allowed_domain ? `Not Connected (@${data.allowed_domain})` : 'Not Connected';
       }
     }
-  } catch (e) {}
+  } catch (err) {
+    if (badge) {
+      badge.className = 'oauth-status-badge disconnected';
+      badge.textContent = 'OAuth status unavailable';
+    }
+  }
+}
 
-  // Fallback: Restore saved Google Apps Script Sync URL from localStorage if input is still empty
-  const savedSyncUrl = localStorage.getItem('iim_google_sync_url');
-  const syncInput = el('googleSyncUrlInput');
-  if (syncInput && savedSyncUrl && !syncInput.value) {
-    syncInput.value = savedSyncUrl;
+function copyOAuthRedirectUri() {
+  const uri = el('oauthRedirectUriText')?.textContent?.trim();
+  if (!uri) return;
+  navigator.clipboard?.writeText(uri)
+    .then(() => showToast('Redirect URI copied!', 'success'))
+    .catch(() => showToast('Copy failed — select and copy manually', 'error'));
+}
+
+async function saveGoogleOAuthConfig() {
+  const btn = el('oauthSaveConfigBtn');
+  const allowed_domain = el('oauthAllowedDomain')?.value.trim() || '';
+  const pgp1_sheet_source = el('oauthPgp1Source')?.value.trim() || '';
+  const pgp2_sheet_source = el('oauthPgp2Source')?.value.trim() || '';
+
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+  try {
+    const res = await api('/api/admin/google-oauth/config', {
+      method: 'POST',
+      body: JSON.stringify({ allowed_domain, pgp1_sheet_source, pgp2_sheet_source })
+    });
+    showToast(res.message || 'Sync settings saved!', 'success');
+    await loadGoogleOAuthStatus();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Sync Settings';
+  }
+}
+
+async function connectGoogleOAuth() {
+  const allowed_domain = el('oauthAllowedDomain')?.value.trim() || '';
+  const pgp1_sheet_source = el('oauthPgp1Source')?.value.trim() || '';
+  const pgp2_sheet_source = el('oauthPgp2Source')?.value.trim() || '';
+  try {
+    await api('/api/admin/google-oauth/config', {
+      method: 'POST',
+      body: JSON.stringify({ allowed_domain, pgp1_sheet_source, pgp2_sheet_source })
+    });
+  } catch (err) {
+    showToast(err.message, 'error');
+    return;
+  }
+  window.location.href = '/api/admin/google-oauth/authorize';
+}
+
+async function disconnectGoogleOAuth() {
+  if (!confirm('Disconnect the institution Google account? Automatic Drive sync will stop until reconnected.')) return;
+  try {
+    await api('/api/admin/google-oauth/disconnect', { method: 'POST', body: JSON.stringify({}) });
+    showToast('Google account disconnected', 'success');
+    await loadGoogleOAuthStatus();
+  } catch (err) {
+    showToast(err.message, 'error');
   }
 }
 
 async function syncGoogleSheet() {
   const btn = el('googleSyncBtn');
   const result = el('googleSyncResult');
+  const cohort = el('syncCohortSelect')?.value || '';
+  const allowed_domain = el('oauthAllowedDomain')?.value.trim() || '';
+  const pgp1_sheet_source = el('oauthPgp1Source')?.value.trim() || '';
+  const pgp2_sheet_source = el('oauthPgp2Source')?.value.trim() || '';
 
   btn.disabled = true;
   btn.textContent = 'Syncing with Google...';
   result.style.display = 'none';
 
   try {
+    // Auto-save current form values before syncing so pasted URLs take effect immediately
+    await api('/api/admin/google-oauth/config', {
+      method: 'POST',
+      body: JSON.stringify({ allowed_domain, pgp1_sheet_source, pgp2_sheet_source })
+    });
+    await loadGoogleOAuthStatus();
+
+    const payload = cohort ? { cohort } : {};
     const data = await api('/api/admin/sync-google-sheet', {
       method: 'POST',
-      body: JSON.stringify({})
+      body: JSON.stringify(payload)
     });
     result.className = 'import-result success';
     result.textContent = '[OK] ' + (data.message || 'Timetable synced successfully!');
     result.style.display = 'block';
-    showToast('Timetable synced from Google Sheet!', 'success');
+    showToast(data.message || 'Timetable synced from Google!', 'success');
   } catch (err) {
     result.className = 'import-result error';
     result.textContent = '[Error] ' + err.message;
@@ -1042,7 +1142,31 @@ document.addEventListener('DOMContentLoaded', () => {
   el('filterStart').value = fmt(week);
   el('filterEnd').value = fmt(weekEnd);
 
-  showAdminView('sessions');
+  const params = new URLSearchParams(window.location.search);
+  const initialView = params.get('view');
+  const oauthStatus = params.get('oauth');
+  const oauthError = params.get('oauth_error');
+
+  if (initialView && adminViews[initialView]) {
+    showAdminView(initialView);
+  } else {
+    showAdminView('sessions');
+  }
   buildColorPresets();
+
+  if (oauthStatus === 'connected') {
+    showToast('Institution Google account connected!', 'success');
+  } else if (oauthError) {
+    showToast(oauthError, 'error');
+    const result = el('googleSyncResult');
+    if (result) {
+      result.className = 'import-result error';
+      result.textContent = '[OAuth Error] ' + oauthError;
+      result.style.display = 'block';
+    }
+  }
+  if (initialView || oauthStatus || oauthError) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
 });
 

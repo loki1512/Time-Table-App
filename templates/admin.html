@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/style.css?v=3.0" />
-  <link rel="stylesheet" href="/static/css/admin.css?v=3.0" />
+  <link rel="stylesheet" href="/static/css/admin.css?v=3.1" />
 </head>
 <body>
   <div class="app-shell" id="app">
@@ -169,22 +169,81 @@
             <!-- Three-option import options -->
             <div class="import-options-grid">
 
-              <!-- Option 1: Live Google Sheet Sync -->
-              <div class="import-card featured-sync-card" id="googleSyncCard">
-                <div class="import-card-header">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
-                  <h3>Sync from Google Sheet</h3>
+              <!-- Option 1: Live Google OAuth Sync -->
+              <div class="import-card featured-sync-card oauth-sync-card" id="googleSyncCard">
+                <div class="oauth-card-top">
+                  <div class="import-card-header">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                    <h3>Google OAuth Sync (Institution Only)</h3>
+                  </div>
+                  <span class="oauth-status-badge disconnected" id="oauthConnectionBadge">Checking OAuth...</span>
                 </div>
-                <p class="import-card-desc">Syncs latest timetable directly from the official Google Sheet into Supabase for all students and faculty.</p>
 
-                <div class="sync-status-indicator" id="syncStatusIndicator" style="font-size:12px; margin-top:2px;">
+                <p class="import-card-desc">Connect an institution Google account to export private/domain-restricted Google Sheets directly via Google Drive API, or use an Apps Script URL.</p>
+
+                <div class="oauth-alert-box" id="oauthClientMissingBanner" style="display:none;">
+                  <strong>Server OAuth Credentials Needed:</strong> Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code> in your <code>.env</code> or Render Environment Variables.
+                </div>
+
+                <div class="oauth-redirect-box">
+                  <span class="oauth-redirect-label">Google Cloud Redirect URI:</span>
+                  <code id="oauthRedirectUriText">Loading...</code>
+                  <button type="button" class="btn-secondary btn-xs" onclick="copyOAuthRedirectUri()">Copy</button>
+                </div>
+
+                <div class="oauth-config-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="oauthAllowedDomain">Allowed Institution Domain</label>
+                    <input type="text" id="oauthAllowedDomain" class="form-input" placeholder="iimsambalpur.ac.in" />
+                  </div>
+                  <div class="oauth-connect-actions">
+                    <button type="button" class="btn-primary" id="oauthConnectBtn" onclick="connectGoogleOAuth()">
+                      Connect Institution Google
+                    </button>
+                    <button type="button" class="btn-secondary oauth-disconnect-btn" id="oauthDisconnectBtn" onclick="disconnectGoogleOAuth()" style="display:none;">
+                      Disconnect
+                    </button>
+                  </div>
+                </div>
+
+                <div class="oauth-sources-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="oauthPgp1Source">
+                      PGP1 Google Sheet URL / ID
+                      <span class="oauth-env-hint" id="oauthPgp1EnvHint"></span>
+                    </label>
+                    <input type="text" id="oauthPgp1Source" class="form-input" placeholder="https://docs.google.com/spreadsheets/d/... or Apps Script URL" />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="oauthPgp2Source">
+                      PGP2 Google Sheet URL / ID <span style="font-weight:400;color:var(--text-3);">(optional)</span>
+                      <span class="oauth-env-hint" id="oauthPgp2EnvHint"></span>
+                    </label>
+                    <input type="text" id="oauthPgp2Source" class="form-input" placeholder="https://docs.google.com/spreadsheets/d/... or Apps Script URL" />
+                  </div>
+                </div>
+
+                <div class="oauth-actions-bar">
+                  <button type="button" class="btn-secondary" id="oauthSaveConfigBtn" onclick="saveGoogleOAuthConfig()">
+                    Save Sync Settings
+                  </button>
+                  <div class="oauth-sync-controls">
+                    <select id="syncCohortSelect" class="form-input oauth-cohort-select">
+                      <option value="">All Configured Cohorts</option>
+                      <option value="PGP1">PGP1 Only</option>
+                      <option value="PGP2">PGP2 Only</option>
+                    </select>
+                    <button class="btn-primary btn-lg" id="googleSyncBtn" onclick="syncGoogleSheet()">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                      Sync Timetable Now
+                    </button>
+                  </div>
+                </div>
+
+                <div class="sync-status-indicator" id="syncStatusIndicator" style="font-size:12px;">
                   <span class="badge" style="background:rgba(16,185,129,0.15); color:var(--success); padding:4px 10px; border-radius:6px; display:inline-block;">✓ Auto-syncs every morning at 6:00 AM IST</span>
                 </div>
 
-                <button class="btn-primary btn-lg" id="googleSyncBtn" onclick="syncGoogleSheet()" style="margin-top: 10px;">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                  Sync Timetable Now
-                </button>
                 <div class="import-result" id="googleSyncResult" style="display:none"></div>
               </div>
 
@@ -558,7 +617,7 @@
     </div>
   </div>
 
-  <script src="/static/js/admin.js?v=3.3"></script>
+  <script src="/static/js/admin.js?v=3.5"></script>
 </body>
 </html>
 

@@ -44,6 +44,12 @@ class Config:
     GOOGLE_SHEET_SYNC_URL = os.environ.get('GOOGLE_SHEET_SYNC_URL', '')
     GOOGLE_SHEET_SYNC_URL_PGP2 = os.environ.get('GOOGLE_SHEET_SYNC_URL_PGP2', '')
 
+    # ── Google OAuth (Institution-only Sync) ──────────────────────────────────
+    GOOGLE_OAUTH_CLIENT_ID = os.environ.get('GOOGLE_OAUTH_CLIENT_ID', '')
+    GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get('GOOGLE_OAUTH_CLIENT_SECRET', '')
+    GOOGLE_OAUTH_ALLOWED_DOMAIN = os.environ.get('GOOGLE_OAUTH_ALLOWED_DOMAIN', 'iimsambalpur.ac.in')
+    GOOGLE_OAUTH_REDIRECT_URI = os.environ.get('GOOGLE_OAUTH_REDIRECT_URI', '')
+
     # ── Database ───────────────────────────────────────────────────────────────
     _db_url = os.environ.get('DATABASE_URL', 'sqlite:///timetable.db')
 

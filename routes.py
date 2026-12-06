@@ -131,19 +131,19 @@ def api_last_sync():
 def cron_sync():
     """Triggered by scheduled morning cron or Google Apps Script timer."""
     from config import Config
-    from helpers import sync_from_google_sheet
+    from helpers import resolve_sync_source, sync_from_google_sheet
 
     key = request.args.get('key') or request.headers.get('X-Cron-Key')
     if key != Config.CRON_SECRET:
         return jsonify({'error': 'Unauthorized cron key'}), 403
 
     results = []
-    if Config.GOOGLE_SHEET_SYNC_URL:
+    if resolve_sync_source(cohort='PGP1'):
         results.append(sync_from_google_sheet(cohort='PGP1'))
-    if Config.GOOGLE_SHEET_SYNC_URL_PGP2:
+    if resolve_sync_source(cohort='PGP2'):
         results.append(sync_from_google_sheet(cohort='PGP2'))
     if not results:
-        return jsonify({'status': 'error', 'message': 'No cohort sync URLs are configured'}), 500
+        return jsonify({'status': 'error', 'message': 'No cohort sync sources are configured'}), 500
     failures = [msg for success, msg in results if not success]
     if failures:
         return jsonify({'status': 'error', 'message': '; '.join(failures)}), 500

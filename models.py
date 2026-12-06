@@ -237,6 +237,45 @@ class UserSelectedCourse(db.Model):
     course = db.relationship('Course')
 
 
+# ─── GoogleOAuthCredential ────────────────────────────────────────────────────
+
+class GoogleOAuthCredential(db.Model):
+    __tablename__ = 'google_oauth_credential'
+
+    id = db.Column(db.Integer, primary_key=True)
+    provider = db.Column(db.String(32), unique=True, nullable=False, default='google')
+    email = db.Column(db.String(255), nullable=True)
+    hosted_domain = db.Column(db.String(120), nullable=True)
+    access_token = db.Column(db.Text, nullable=True)
+    refresh_token = db.Column(db.Text, nullable=True)
+    token_expiry = db.Column(db.DateTime(timezone=True), nullable=True)
+    scopes = db.Column(db.Text, nullable=True)
+    allowed_domain = db.Column(db.String(120), nullable=True)
+    pgp1_sheet_source = db.Column(db.String(500), nullable=True)
+    pgp2_sheet_source = db.Column(db.String(500), nullable=True)
+    connected_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    connected_by = db.relationship('User', foreign_keys=[connected_by_id])
+
+    @property
+    def is_connected(self):
+        return bool(self.refresh_token and self.email)
+
+    def to_status_dict(self):
+        return {
+            'connected': self.is_connected,
+            'email': self.email or '',
+            'hosted_domain': self.hosted_domain or '',
+            'allowed_domain': self.allowed_domain or '',
+            'pgp1_sheet_source': self.pgp1_sheet_source or '',
+            'pgp2_sheet_source': self.pgp2_sheet_source or '',
+            'scopes': self.scopes or '',
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
 # ─── User Loader ──────────────────────────────────────────────────────────────
 
 @login_manager.user_loader
