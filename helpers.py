@@ -580,6 +580,62 @@ def sync_from_google_sheet(sync_url=None, cohort='PGP1'):
         return False, f"Failed to sync: {str(e)}"
 
 
+OAUTH_SYNC_INTERVAL_HOURS = 3
+
+
+def run_scheduled_oauth_sync():
+    """Run scheduled sync for Google OAuth Drive Sheet sources only.
+
+    Skips Apps Script URLs (without deleting any Apps Script config/code).
+    Returns a dict: {'ran': bool, 'all_ok': bool, 'results': [(cohort, ok, msg)], 'skipped': [cohort], 'reason': str}.
+    """
+    cred = get_google_oauth_credential()
+    if not cred or not cred.is_connected:
+        return {
+            'ran': False,
+            'all_ok': False,
+            'results': [],
+            'skipped': [],
+            'reason': 'Google OAuth is not connected.',
+        }
+
+    results = []
+    skipped = []
+    for cohort in ('PGP1', 'PGP2'):
+        src = resolve_sync_source(cohort=cohort)
+        if not src:
+            continue
+        # Only run Drive/Sheets OAuth sources; skip Apps Script URLs for scheduled jobs
+        if not extract_google_sheet_id(src):
+            skipped.append(cohort)
+            continue
+        ok, msg = sync_from_google_sheet(cohort=cohort)
+        results.append((cohort, ok, msg))
+
+    if not results:
+        reason = (
+            'Only Apps Script URLs are configured; scheduled Apps Script jobs are disabled.'
+            if skipped
+            else 'No Google Sheet OAuth sources are configured.'
+        )
+        return {
+            'ran': False,
+            'all_ok': False,
+            'results': [],
+            'skipped': skipped,
+            'reason': reason,
+        }
+
+    all_ok = all(ok for _, ok, _ in results)
+    return {
+        'ran': True,
+        'all_ok': all_ok,
+        'results': results,
+        'skipped': skipped,
+        'reason': '',
+    }
+
+
 def start_morning_scheduler(app):
     """Start a background daemon thread that:
     1. Auto-syncs timetable from Google Sheet every morning at 06:00 AM IST.
@@ -638,7 +694,7 @@ def start_morning_scheduler(app):
     def _scheduler_loop():
         time.sleep(10)  # Initial delay after server boot
         ist_tz = timezone(timedelta(hours=5, minutes=30))
-        last_synced_date = None
+        last_oauth_sync_utc = None
 
         # Track sent notifications to avoid duplicates within one server session
         morning_sent = set()   # (user_id, date_str)
@@ -646,26 +702,30 @@ def start_morning_scheduler(app):
 
         while True:
             try:
+                now_utc = datetime.now(timezone.utc)
                 now_ist = datetime.now(ist_tz)
                 today_str = now_ist.strftime('%Y-%m-%d')
                 now_time_str = now_ist.strftime('%H:%M')
 
-                # ── 1. Google Sheet Auto-Sync ─────────────────────────────────
-                if now_ist.hour >= 6 and last_synced_date != today_str:
+                # ── 1. Google OAuth Sheet Auto-Sync (every 3 hours, no Apps Script) ──
+                due_for_sync = (
+                    last_oauth_sync_utc is None
+                    or (now_utc - last_oauth_sync_utc) >= timedelta(hours=OAUTH_SYNC_INTERVAL_HOURS)
+                )
+                if due_for_sync:
                     with app.app_context():
-                        pgp1_src = resolve_sync_source(cohort='PGP1')
-                        pgp2_src = resolve_sync_source(cohort='PGP2')
-                        if pgp1_src or pgp2_src:
-                            print(f'[AUTO-SYNC] [{now_ist.strftime("%Y-%m-%d %H:%M:%S")}] Running daily morning timetable sync...')
-                            results = []
-                            if pgp1_src:
-                                results.append(sync_from_google_sheet(cohort='PGP1'))
-                            if pgp2_src:
-                                results.append(sync_from_google_sheet(cohort='PGP2'))
-                            for success, msg in results:
-                                print(f'[AUTO-SYNC] Result: {msg}')
-                            if results and all(success for success, _ in results):
-                                last_synced_date = today_str
+                        summary = run_scheduled_oauth_sync()
+                        if summary['ran']:
+                            print(f'[AUTO-SYNC] [{now_ist.strftime("%Y-%m-%d %H:%M:%S")}] Running 3-hour Google OAuth timetable sync...')
+                            for cohort, success, msg in summary['results']:
+                                print(f'[AUTO-SYNC] [{cohort}] Result: {msg}')
+                            if summary['skipped']:
+                                print(f'[AUTO-SYNC] Skipped Apps Script cohort(s): {", ".join(summary["skipped"])}')
+                            if summary['all_ok']:
+                                last_oauth_sync_utc = now_utc
+                            else:
+                                # Retry transient failures after 15 minutes
+                                last_oauth_sync_utc = now_utc - timedelta(hours=OAUTH_SYNC_INTERVAL_HOURS) + timedelta(minutes=15)
 
                 # ── 2. Per-user morning push notification ─────────────────────
                 with app.app_context():

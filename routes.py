@@ -129,25 +129,26 @@ def api_last_sync():
 
 @main_bp.route('/api/cron/sync', methods=['GET', 'POST'])
 def cron_sync():
-    """Triggered by scheduled morning cron or Google Apps Script timer."""
+    """Triggered by external cron — runs Google OAuth Drive sync only (skips Apps Script jobs)."""
     from config import Config
-    from helpers import resolve_sync_source, sync_from_google_sheet
+    from helpers import run_scheduled_oauth_sync
 
     key = request.args.get('key') or request.headers.get('X-Cron-Key')
     if key != Config.CRON_SECRET:
         return jsonify({'error': 'Unauthorized cron key'}), 403
 
-    results = []
-    if resolve_sync_source(cohort='PGP1'):
-        results.append(sync_from_google_sheet(cohort='PGP1'))
-    if resolve_sync_source(cohort='PGP2'):
-        results.append(sync_from_google_sheet(cohort='PGP2'))
-    if not results:
-        return jsonify({'status': 'error', 'message': 'No cohort sync sources are configured'}), 500
-    failures = [msg for success, msg in results if not success]
+    summary = run_scheduled_oauth_sync()
+    if not summary['ran']:
+        return jsonify({'status': 'skipped', 'message': summary['reason']}), 400
+    failures = [f'{cohort}: {msg}' for cohort, success, msg in summary['results'] if not success]
     if failures:
         return jsonify({'status': 'error', 'message': '; '.join(failures)}), 500
-    return jsonify({'status': 'ok', 'message': 'Timetables synced for configured cohorts'})
+    synced = [cohort for cohort, _, _ in summary['results']]
+    return jsonify({
+        'status': 'ok',
+        'message': f'Timetables synced via Google OAuth for: {", ".join(synced)}',
+        'skipped_apps_script': summary['skipped'],
+    })
 
 
 # ─── PWA ──────────────────────────────────────────────────────────────────────
