@@ -293,13 +293,16 @@ def admin_import_excel():
     filename = req_data.get('filename')
     if not filename:
         filename = 'MBA BA 2026-28 Term I Schedule .xlsx'
+    cohort = (req_data.get('cohort') or 'PGP1').strip().upper()
+    if cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Invalid cohort. Must be PGP1 or PGP2.'}), 400
     filename = os.path.basename(filename)  # Prevent directory traversal
     excel_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), filename)
     if not os.path.exists(excel_path):
         return jsonify({'error': 'Excel file not found'}), 404
     try:
-        import_excel(excel_path)
-        return jsonify({'success': True, 'message': 'Excel imported successfully'})
+        import_excel(excel_path, cohort=cohort)
+        return jsonify({'success': True, 'message': f'"{filename}" imported for {cohort} successfully'})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
@@ -321,11 +324,15 @@ def admin_upload_excel():
     if not uploaded.filename.lower().endswith('.xlsx'):
         return jsonify({'error': 'Only .xlsx files are supported'}), 400
 
+    cohort = (request.form.get('cohort') or 'PGP1').strip().upper()
+    if cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Invalid cohort. Must be PGP1 or PGP2.'}), 400
+
     try:
         # Read the upload into memory — no temp file written to disk
         stream = io.BytesIO(uploaded.read())
-        import_excel(stream)
-        return jsonify({'success': True, 'message': f'"{uploaded.filename}" imported successfully'})
+        import_excel(stream, cohort=cohort)
+        return jsonify({'success': True, 'message': f'"{uploaded.filename}" imported for {cohort} successfully'})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 

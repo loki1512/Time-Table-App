@@ -266,6 +266,14 @@
                 </div>
                 <input type="file" id="excelUploadInput" accept=".xlsx" style="display:none" onchange="handleFileSelect(event)" />
 
+                <div class="form-group">
+                  <label class="form-label" for="uploadCohortSelect">Target Cohort</label>
+                  <select id="uploadCohortSelect" class="form-input">
+                    <option value="PGP1">PGP1</option>
+                    <option value="PGP2">PGP2</option>
+                  </select>
+                </div>
+
                 <button class="btn-primary btn-lg" id="uploadExcelBtn" onclick="uploadExcel()" disabled>
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                   Upload &amp; Import
@@ -280,6 +288,14 @@
                   <h3>Server File</h3>
                 </div>
                 <p class="import-card-desc">Choose from <code>.xlsx</code> files already present in the app directory on the server.</p>
+
+                <div class="form-group">
+                  <label class="form-label" for="importCohortSelect">Target Cohort</label>
+                  <select id="importCohortSelect" class="form-input">
+                    <option value="PGP1">PGP1</option>
+                    <option value="PGP2">PGP2</option>
+                  </select>
+                </div>
 
                 <div class="form-group" style="margin-bottom: 16px;">
                   <label class="form-label">Available files</label>
@@ -617,7 +633,7 @@
     </div>
   </div>
 
-  <script src="/static/js/admin.js?v=3.6"></script>
+  <script src="/static/js/admin.js?v=3.7"></script>
 </body>
 </html>
 

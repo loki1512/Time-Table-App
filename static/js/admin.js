@@ -909,6 +909,7 @@ async function importExcel() {
   const btn = el('importExcelBtn');
   const select = el('excelFileSelect');
   const filename = select ? select.value : '';
+  const cohort = el('importCohortSelect')?.value || 'PGP1';
   
   if (!filename) {
     showToast('Please select an Excel file', 'error');
@@ -922,12 +923,12 @@ async function importExcel() {
   try {
     const data = await api('/api/admin/import-excel', { 
       method: 'POST',
-      body: JSON.stringify({ filename })
+      body: JSON.stringify({ filename, cohort })
     });
     result.className = 'import-result success';
     result.textContent = '[OK] ' + (data.message || 'Import successful!');
     result.style.display = 'block';
-    showToast('Excel imported successfully!', 'success');
+    showToast(data.message || 'Excel imported successfully!', 'success');
   } catch (err) {
     result.className = 'import-result error';
     result.textContent = '[Error] ' + err.message;
@@ -992,6 +993,7 @@ async function uploadExcel() {
   try {
     const formData = new FormData();
     formData.append('file', _selectedFile);
+    formData.append('cohort', el('uploadCohortSelect')?.value || 'PGP1');
 
     const resp = await fetch('/api/admin/upload-excel', {
       method: 'POST',
