@@ -271,7 +271,7 @@ let editingCourseId = null;
 
 async function loadAdminCourses() {
   try {
-    const courses = await api('/api/courses');
+    const courses = await api('/api/courses?all=1');
     // Rebuild lookup cache
     _coursesCache = {};
     courses.forEach(c => { _coursesCache[c.id] = c; });
@@ -287,6 +287,7 @@ async function loadAdminCourses() {
           <div class="acc-short" style="color:${c.color}">${escHtml(c.short_name || c.code)}</div>
           <div class="acc-name">${escHtml(c.name)}</div>
           <div class="acc-meta">
+            <span class="acc-tag">${escHtml(c.cohort || 'PGP1')}</span>
             <span class="acc-tag">${c.credits} cr</span>
             ${c.area ? `<span class="acc-tag">${escHtml(c.area)}</span>` : ''}
             <span class="acc-tag">${escHtml(c.code)}</span>
@@ -313,6 +314,7 @@ function openAddCourseModal() {
   el('courseName').value = '';
   el('courseCredits').value = '3';
   el('courseArea').value = '';
+  el('courseCohort').value = 'PGP1';
   el('courseFaculty').value = '';
   el('courseLinkUrl').value = '';
   el('courseColor').value = '#2952CC';
@@ -333,6 +335,7 @@ function openEditCourseModal(id) {
   el('courseName').value = c.name || '';
   el('courseCredits').value = c.credits ?? 3;
   el('courseArea').value = c.area || '';
+  el('courseCohort').value = c.cohort || 'PGP1';
   el('courseFaculty').value = c.faculty || '';
   el('courseLinkUrl').value = c.course_link || '';
   el('courseColor').value = c.color || '#2952CC';
@@ -374,6 +377,7 @@ async function saveCourse() {
     name,
     credits: parseFloat(el('courseCredits').value) || 3,
     area: el('courseArea').value.trim(),
+    cohort: el('courseCohort').value || 'PGP1',
     faculty: el('courseFaculty').value.trim(),
     color: el('courseColor').value,
     course_link: el('courseLinkUrl').value.trim() || '',

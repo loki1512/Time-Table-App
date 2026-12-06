@@ -156,7 +156,10 @@ def create_course():
     err = _require_admin()
     if err:
         return err
-    data = request.get_json()
+    data = request.get_json() or {}
+    cohort = (data.get('cohort') or 'PGP1').strip().upper()
+    if cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Invalid cohort. Must be PGP1 or PGP2.'}), 400
     course = Course(
         code=data.get('code', ''),
         name=data.get('name', ''),
@@ -166,6 +169,7 @@ def create_course():
         short_name=data.get('short_name', ''),
         color=data.get('color', '#6366f1'),
         course_link=data.get('course_link', '') or None,
+        cohort=cohort,
     )
     db.session.add(course)
     db.session.commit()
@@ -181,7 +185,12 @@ def update_course(course_id):
     course = db.session.get(Course, course_id)
     if not course:
         return jsonify({'error': 'Not found'}), 404
-    data = request.get_json()
+    data = request.get_json() or {}
+    if 'cohort' in data:
+        cohort = (data.get('cohort') or '').strip().upper()
+        if cohort not in ('PGP1', 'PGP2'):
+            return jsonify({'error': 'Invalid cohort. Must be PGP1 or PGP2.'}), 400
+        course.cohort = cohort
     for field in ['code', 'name', 'credits', 'area', 'faculty', 'short_name', 'color']:
         if field in data:
             setattr(course, field, data[field])

@@ -130,157 +130,323 @@ def seed_default_slots():
 
 # ─── Course / Excel helpers ───────────────────────────────────────────────────
 
-def parse_subject_abbr(text):
+def _compact_course_key(text):
+    """Normalize a course code/abbr for matching (uppercase, strip spaces)."""
+    return re.sub(r'\s+', '', (text or '').upper())
+
+
+def parse_subject_abbr(text, known_shorts=None):
     """Extract short course code from cell text."""
     if not text:
         return None
     text = text.strip()
-    # Check multi-word abbreviations first (order matters: longer/specific first)
-    for abbr in ['DS II', 'DS-II', 'DS-I', 'MComp', 'ELCBA', 'BIDV', 'OSCM',
-                 'ISBL', 'HRM', 'ESG', 'FM', 'FRA', 'MM', 'MC', 'OBD', 'BE', 'IBA']:
-        if text.upper().startswith(abbr.upper()) or f' {abbr} ' in f' {text.upper()} ':
+    upper_text = text.upper()
+    compact_text = _compact_course_key(text)
+
+    # Check known course abbreviations (longest first) against both raw and space-collapsed text
+    candidates = list(known_shorts or []) + [
+        'DS II', 'DS-II', 'DS-I', 'MComp', 'ELCBA', 'BIDV', 'OSCM',
+        'ISBL', 'HRM', 'ESG', 'FM', 'FRA', 'MM', 'MC', 'OBD', 'BE', 'IBA',
+    ]
+    # Deduplicate preserving longest-first priority
+    seen = set()
+    ordered = []
+    for c in sorted((str(x).strip() for x in candidates if x), key=len, reverse=True):
+        cu = c.upper()
+        if cu not in seen:
+            seen.add(cu)
+            ordered.append(c)
+
+    for abbr in ordered:
+        au = abbr.upper()
+        ac = _compact_course_key(abbr)
+        if upper_text.startswith(au) or f' {au} ' in f' {upper_text} ':
             return abbr
+        if ac and (compact_text.startswith(ac) or re.match(rf'^{re.escape(ac)}(?:[-–\s(]|$)', compact_text)):
+            return abbr
+
+    # Fallback: strip trailing "-1", "Session 1", "(Prof...)"
+    m = re.match(r'^([A-Za-z0-9&]+)\s*(?:[-–]\s*\d+|\(|$)', text)
+    if m:
+        return m.group(1)
     return text.split()[0] if text else None
+
+
+def _normalize_excel_date(dt_val, prev_date=None):
+    """Normalize Excel datetime.date, fixing common year typos (e.g., 2006 -> 2026, Dec->Jan rollover)."""
+    d = dt_val.date() if isinstance(dt_val, datetime) else dt_val
+    if d.year < 2020:
+        # e.g., Excel shortcut '12/6/06' entered instead of '12/6/26'
+        d = d.replace(year=2026)
+    if prev_date is not None and d < prev_date and d.month <= 3 and prev_date.month >= 11:
+        d = d.replace(year=prev_date.year + 1)
+    return d
+
+
+def _detect_schedule_layout(ws):
+    """Find the 'Date' header row and map slot column indices -> slot_number."""
+    header_row_idx = 3
+    header_row = None
+    for idx, row in enumerate(ws.iter_rows(min_row=1, max_row=min(15, ws.max_row), values_only=True), 1):
+        if row and row[0] is not None and str(row[0]).strip().lower() == 'date':
+            header_row_idx = idx
+            header_row = row
+            break
+
+    if not header_row:
+        return 3, False, {2: 1, 3: 2, 5: 3, 6: 4}
+
+    has_section = (
+        len(header_row) > 2
+        and header_row[2] is not None
+        and 'section' in str(header_row[2]).strip().lower()
+    )
+    start_col = 3 if has_section else 2
+    col_to_slot = {}
+    slot_num = 1
+    for col_idx in range(start_col, len(header_row)):
+        cell = header_row[col_idx]
+        if cell is None:
+            continue
+        h = str(cell).strip()
+        if not h:
+            continue
+        hl = h.lower()
+        # Skip midday lunch column (1:00-2:00 / 1:30-2:30 / explicit "lunch")
+        if 'lunch' in hl or re.match(r'^0?1:(?:00|30)\s*(?:pm)?\s*[-–]', hl):
+            continue
+        col_to_slot[col_idx] = slot_num
+        slot_num += 1
+
+    if not col_to_slot:
+        col_to_slot = {3: 1, 4: 2, 6: 3, 7: 4, 8: 5} if has_section else {2: 1, 3: 2, 5: 3, 6: 4}
+
+    return header_row_idx, has_section, col_to_slot
 
 
 def import_excel(source, cohort='PGP1'):
     """Parse Excel timetable and populate the DB.
 
-    Args:
-        source: A file path string OR a file-like object (e.g. io.BytesIO from
-                an uploaded file).  openpyxl accepts both transparently.
+    Supports both single-sheet Term I/II workbooks and multi-sheet PGP2 Term VI
+    workbooks ('SCHEDULE' + 'COURSE DETAIL').
     """
-    wb = openpyxl.load_workbook(source)
-    ws = wb.active
+    cohort = (cohort or 'PGP1').strip().upper()
+    if cohort not in ('PGP1', 'PGP2'):
+        cohort = 'PGP1'
 
-    course_color_idx = 0
+    wb = openpyxl.load_workbook(source, data_only=True)
+    ws = wb['SCHEDULE'] if 'SCHEDULE' in wb.sheetnames else wb.active
+
+    course_color_idx = Course.query.count()
     courses_by_short = {}
 
-    # Read course table at bottom (rows where col[0] is a numeric course number)
-    for row in ws.iter_rows(min_row=1, max_row=ws.max_row, values_only=True):
-        if row[0] is None:
-            continue
-        try:
-            float(row[0])
-        except (TypeError, ValueError):
-            continue
-        # Skip rows that are actually date values (datetime parses to float too)
-        if isinstance(row[0], datetime):
-            continue
+    if 'COURSE DETAIL' in wb.sheetnames:
+        cd_ws = wb['COURSE DETAIL']
+        last_area = None
+        roman_term_num = {'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6}
+        for row in cd_ws.iter_rows(min_row=1, max_row=cd_ws.max_row, values_only=True):
+            if not row or row[0] is None or isinstance(row[0], datetime):
+                continue
+            try:
+                no = int(float(row[0]))
+            except (TypeError, ValueError):
+                continue
 
-        no = float(row[0])
-        name = str(row[1]).strip() if row[1] else None
-        credits = float(row[2]) if row[2] else 3.0
-        area = str(row[3]).strip() if row[3] else None
-        code = str(row[4]).strip() if row[4] else f'MBA-BA{int(no):03d}'
-        faculty = str(row[5]).strip() if row[5] else None
+            if len(row) > 1 and row[1]:
+                last_area = re.sub(r'\s+', ' ', str(row[1])).strip()
+            name = re.sub(r'\s+', ' ', str(row[2])).strip() if len(row) > 2 and row[2] else None
+            short = str(row[3]).strip() if len(row) > 3 and row[3] else None
+            if not name or not short:
+                continue
 
-        if not name:
-            continue
+            try:
+                credits = float(row[4]) if len(row) > 4 and row[4] is not None else 3.0
+            except (TypeError, ValueError):
+                credits = 3.0
 
-        short_map = {
-            # Term I courses
-            'Business Economics': 'BE',
-            'Decision Sciences-I': 'DS-I',
-            'Decision Sciences I': 'DS-I',
-            'Financial Reporting': 'FRA',
-            'Introduction to Business Analytics': 'IBA',
-            'Managerial Communication': 'MC',
-            'Managerial Computing': 'MComp',
-            'Marketing Management': 'MM',
-            'Organizational Behaviour': 'OBD',
-            # Term II courses
-            'Business Intelligence and Data Visualisation': 'BIDV',
-            'Decision Sciences-II': 'DS-II',
-            'Decision Sciences II': 'DS II',
-            'Emerging Legal Concepts for Business Analytics': 'ELCBA',
-            'Environmental, Social & Governance': 'ESG',
-            'Environmental Social and Governance': 'ESG',
-            'Financial Management': 'FM',
-            'Human Resource Management': 'HRM',
-            'Indian Society, Business & Law': 'ISBL',
-            'Indian Society Business and Law': 'ISBL',
-            'Operations & Supply Chain Management': 'OSCM',
-            'Operations and Supply Chain Management': 'OSCM',
-        }
-        short = next((v for k, v in short_map.items() if k.lower() in name.lower()), name[:4])
+            term_raw = str(row[5]).strip().upper() if len(row) > 5 and row[5] else 'VI'
+            term_digit = roman_term_num.get(term_raw, 6)
+            code = f'MBA-BA{term_digit}{no:02d}'
+            faculty = re.sub(r'\s+', ' ', str(row[6])).strip() if len(row) > 6 and row[6] else None
 
-        existing = Course.query.filter_by(code=code).first()
-        if not existing:
-            course = Course(
-                code=code,
-                name=name,
-                credits=credits,
-                area=area,
-                faculty=faculty,
-                short_name=short,
-                color=COURSE_COLORS[course_color_idx % len(COURSE_COLORS)],
+            existing = (
+                Course.query.filter_by(code=code).first()
+                or Course.query.filter_by(short_name=short, cohort=cohort).first()
             )
-            db.session.add(course)
-            db.session.flush()
-            course_color_idx += 1
-            courses_by_short[short] = course
-        else:
-            courses_by_short[existing.short_name] = existing
+            if not existing:
+                course = Course(
+                    code=code,
+                    name=name,
+                    credits=credits,
+                    area=last_area,
+                    faculty=faculty,
+                    short_name=short,
+                    cohort=cohort,
+                    color=COURSE_COLORS[course_color_idx % len(COURSE_COLORS)],
+                )
+                db.session.add(course)
+                db.session.flush()
+                course_color_idx += 1
+                courses_by_short[short] = course
+            else:
+                existing.cohort = cohort
+                if faculty and not existing.faculty:
+                    existing.faculty = faculty
+                if last_area and not existing.area:
+                    existing.area = last_area
+                courses_by_short[existing.short_name or short] = existing
+        db.session.commit()
+    else:
+        # Read course table at bottom (rows where col[0] is a numeric course number)
+        for row in ws.iter_rows(min_row=1, max_row=ws.max_row, values_only=True):
+            if row[0] is None:
+                continue
+            try:
+                float(row[0])
+            except (TypeError, ValueError):
+                continue
+            # Skip rows that are actually date values (datetime parses to float too)
+            if isinstance(row[0], datetime):
+                continue
 
-    db.session.commit()
+            no = float(row[0])
+            name = str(row[1]).strip() if row[1] else None
+            try:
+                credits = float(row[2]) if len(row) > 2 and row[2] is not None else 3.0
+            except (TypeError, ValueError):
+                credits = 3.0
+            area = str(row[3]).strip() if len(row) > 3 and row[3] else None
+            code = str(row[4]).strip() if len(row) > 4 and row[4] else f'MBA-BA{int(no):03d}'
+            faculty = str(row[5]).strip() if len(row) > 5 and row[5] else None
 
-    # ── Term II: seed courses that don't have a lookup table in the Excel ────
-    TERM_II_COURSES = [
-        {'short_name': 'BIDV',  'name': 'Business Intelligence and Data Visualisation', 'code': 'MBA-BA201', 'credits': 3.0, 'area': 'ISM',  'faculty': 'Prof. R Vivek Anand'},
-        {'short_name': 'DS-II', 'name': 'Decision Sciences-II',                         'code': 'MBA-BA202', 'credits': 3.0, 'area': 'OM',   'faculty': 'Prof. Harshad Sonar'},
-        {'short_name': 'DS II', 'name': 'Decision Sciences-II',                         'code': 'MBA-BA202', 'credits': 3.0, 'area': 'OM',   'faculty': 'Prof. Harshad Sonar'},
-        {'short_name': 'ELCBA', 'name': 'Emerging Legal Concepts for Business Analytics','code': 'MBA-BA203', 'credits': 1.5, 'area': 'GME',  'faculty': 'Prof. Rashmi Agrawal'},
-        {'short_name': 'ESG',   'name': 'Environmental, Social & Governance',           'code': 'MBA-BA204', 'credits': 1.5, 'area': 'GME',  'faculty': 'Prof. Sumita Sindhi'},
-        {'short_name': 'FM',    'name': 'Financial Management',                          'code': 'MBA-BA205', 'credits': 3.0, 'area': 'F&A',  'faculty': 'Prof. Garima Goel'},
-        {'short_name': 'HRM',   'name': 'Human Resource Management',                    'code': 'MBA-BA206', 'credits': 3.0, 'area': 'OBHR', 'faculty': 'Prof. Padmavathy Dhillon'},
-        {'short_name': 'ISBL',  'name': 'Indian Society, Business & Law',               'code': 'MBA-BA207', 'credits': 1.5, 'area': 'GME',  'faculty': ''},
-        {'short_name': 'OSCM',  'name': 'Operations & Supply Chain Management',         'code': 'MBA-BA208', 'credits': 3.0, 'area': 'OM',   'faculty': 'Prof. Ramakrushna Padhy'},
-    ]
-    for cd in TERM_II_COURSES:
-        existing = Course.query.filter_by(code=cd['code']).first()
-        if not existing:
-            course = Course(
-                code=cd['code'],
-                name=cd['name'],
-                credits=cd['credits'],
-                area=cd['area'],
-                faculty=cd['faculty'],
-                short_name=cd['short_name'],
-                color=COURSE_COLORS[course_color_idx % len(COURSE_COLORS)],
-            )
-            db.session.add(course)
-            db.session.flush()
-            course_color_idx += 1
-        else:
-            existing.faculty = cd['faculty'] or existing.faculty
-        courses_by_short[cd['short_name']] = existing or Course.query.filter_by(code=cd['code']).first()
-    db.session.commit()
+            if not name:
+                continue
 
-    # Refresh courses_by_short from DB
-    for c in Course.query.all():
-        courses_by_short[c.short_name] = c
+            short_map = {
+                # Term I courses
+                'Business Economics': 'BE',
+                'Decision Sciences-I': 'DS-I',
+                'Decision Sciences I': 'DS-I',
+                'Financial Reporting': 'FRA',
+                'Introduction to Business Analytics': 'IBA',
+                'Managerial Communication': 'MC',
+                'Managerial Computing': 'MComp',
+                'Marketing Management': 'MM',
+                'Organizational Behaviour': 'OBD',
+                # Term II courses
+                'Business Intelligence and Data Visualisation': 'BIDV',
+                'Decision Sciences-II': 'DS-II',
+                'Decision Sciences II': 'DS II',
+                'Emerging Legal Concepts for Business Analytics': 'ELCBA',
+                'Environmental, Social & Governance': 'ESG',
+                'Environmental Social and Governance': 'ESG',
+                'Financial Management': 'FM',
+                'Human Resource Management': 'HRM',
+                'Indian Society, Business & Law': 'ISBL',
+                'Indian Society Business and Law': 'ISBL',
+                'Operations & Supply Chain Management': 'OSCM',
+                'Operations and Supply Chain Management': 'OSCM',
+            }
+            short = next((v for k, v in short_map.items() if k.lower() in name.lower()), name[:4])
 
-    # Column index → slot number (0-indexed cols)
-    # Term I:  cols 2,3,5,6 → slots 1,2,3,4  (09:30/11:30/14:00/16:00)
-    # Term II: cols 2,3,5,6 → slots 1,2,3,4  (10:00/12:00/14:30/16:30)
-    col_to_slot = {2: 1, 3: 2, 5: 3, 6: 4}
+            existing = Course.query.filter_by(code=code).first()
+            if not existing:
+                course = Course(
+                    code=code,
+                    name=name,
+                    credits=credits,
+                    area=area,
+                    faculty=faculty,
+                    short_name=short,
+                    cohort=cohort,
+                    color=COURSE_COLORS[course_color_idx % len(COURSE_COLORS)],
+                )
+                db.session.add(course)
+                db.session.flush()
+                course_color_idx += 1
+                courses_by_short[short] = course
+            else:
+                existing.cohort = cohort
+                courses_by_short[existing.short_name] = existing
+
+        db.session.commit()
+
+    # ── Term II (PGP1): seed courses that don't have a lookup table in the Excel ────
+    if cohort == 'PGP1':
+        TERM_II_COURSES = [
+            {'short_name': 'BIDV',  'name': 'Business Intelligence and Data Visualisation', 'code': 'MBA-BA201', 'credits': 3.0, 'area': 'ISM',  'faculty': 'Prof. R Vivek Anand'},
+            {'short_name': 'DS-II', 'name': 'Decision Sciences-II',                         'code': 'MBA-BA202', 'credits': 3.0, 'area': 'OM',   'faculty': 'Prof. Harshad Sonar'},
+            {'short_name': 'DS II', 'name': 'Decision Sciences-II',                         'code': 'MBA-BA202', 'credits': 3.0, 'area': 'OM',   'faculty': 'Prof. Harshad Sonar'},
+            {'short_name': 'ELCBA', 'name': 'Emerging Legal Concepts for Business Analytics','code': 'MBA-BA203', 'credits': 1.5, 'area': 'GME',  'faculty': 'Prof. Rashmi Agrawal'},
+            {'short_name': 'ESG',   'name': 'Environmental, Social & Governance',           'code': 'MBA-BA204', 'credits': 1.5, 'area': 'GME',  'faculty': 'Prof. Sumita Sindhi'},
+            {'short_name': 'FM',    'name': 'Financial Management',                          'code': 'MBA-BA205', 'credits': 3.0, 'area': 'F&A',  'faculty': 'Prof. Garima Goel'},
+            {'short_name': 'HRM',   'name': 'Human Resource Management',                    'code': 'MBA-BA206', 'credits': 3.0, 'area': 'OBHR', 'faculty': 'Prof. Padmavathy Dhillon'},
+            {'short_name': 'ISBL',  'name': 'Indian Society, Business & Law',               'code': 'MBA-BA207', 'credits': 1.5, 'area': 'GME',  'faculty': ''},
+            {'short_name': 'OSCM',  'name': 'Operations & Supply Chain Management',         'code': 'MBA-BA208', 'credits': 3.0, 'area': 'OM',   'faculty': 'Prof. Ramakrushna Padhy'},
+        ]
+        for cd in TERM_II_COURSES:
+            existing = Course.query.filter_by(code=cd['code']).first()
+            if not existing:
+                course = Course(
+                    code=cd['code'],
+                    name=cd['name'],
+                    credits=cd['credits'],
+                    area=cd['area'],
+                    faculty=cd['faculty'],
+                    short_name=cd['short_name'],
+                    cohort='PGP1',
+                    color=COURSE_COLORS[course_color_idx % len(COURSE_COLORS)],
+                )
+                db.session.add(course)
+                db.session.flush()
+                course_color_idx += 1
+            else:
+                existing.cohort = 'PGP1'
+                existing.faculty = cd['faculty'] or existing.faculty
+            courses_by_short[cd['short_name']] = existing or Course.query.filter_by(code=cd['code']).first()
+        db.session.commit()
+
+    # Refresh courses_by_short from DB (preferring matching cohort)
+    compact_courses = {}
+    for c in Course.query.filter(Course.cohort != cohort).all() + Course.query.filter_by(cohort=cohort).all():
+        if c.short_name:
+            courses_by_short[c.short_name] = c
+            compact_courses[_compact_course_key(c.short_name)] = c
+
+    header_row_idx, has_section_col, col_to_slot = _detect_schedule_layout(ws)
 
     # ── Upsert sessions (immutable once started) ──────────────────────────────
     from datetime import date as _date
     today = _date.today()
 
-    # Build set of (date, slot) from new Excel for cleanup pass later
     new_excel_keys = set()
+    seen_session_ids = set()
+    current_date_val = None
+    current_day_name = ''
+    prev_date_val = None
 
-    for row in ws.iter_rows(min_row=4, max_row=ws.max_row, values_only=True):
-        if row[0] is None:
+    for row in ws.iter_rows(min_row=header_row_idx + 1, max_row=ws.max_row, values_only=True):
+        if not row:
             continue
-        if not isinstance(row[0], datetime):
+        if isinstance(row[0], datetime):
+            current_date_val = _normalize_excel_date(row[0], prev_date=prev_date_val)
+            prev_date_val = current_date_val
+            current_day_name = str(row[1]).strip() if len(row) > 1 and row[1] else current_date_val.strftime('%A')
+        elif (
+            row[0] is None
+            and has_section_col
+            and current_date_val is not None
+            and len(row) > 2
+            and row[2]
+        ):
+            # Continuation row for parallel sections (e.g. "Single Section-2") sharing merged date cell
+            pass
+        else:
+            current_date_val = None
             continue
 
-        date_val = row[0].date()
-        day_name = str(row[1]).strip() if row[1] else ''
+        date_val = current_date_val
+        day_name = current_day_name
 
         for col_idx, slot_num in col_to_slot.items():
             cell_val = row[col_idx] if col_idx < len(row) else None
@@ -293,33 +459,47 @@ def import_excel(source, cohort='PGP1'):
             is_special = any(kw in text.upper() for kw in [
                 'TERM', 'HOLIDAY', 'INDEPENDENCE', 'MILAD', 'BREAK', 'MID',
                 'DIWALI', 'DUSSHERA', 'GANDHI', 'GURU NANAK', 'MARMAGYA',
-                'INDUSTRY VISIT', 'END TERM',
+                'INDUSTRY VISIT', 'INDUSTRIAL VISIT', 'END TERM',
+                'REGISTRATION', 'SAC ACTIVITY', 'CHRISTMAS', 'CHRISHMAS', 'REPUBLIC DAY',
             ])
-            abbr = parse_subject_abbr(text)
-            course_obj = courses_by_short.get(abbr) if abbr else None
+            abbr = parse_subject_abbr(text, known_shorts=courses_by_short.keys())
+            course_obj = (
+                courses_by_short.get(abbr)
+                or compact_courses.get(_compact_course_key(abbr))
+            ) if abbr else None
             start_time, end_time = parse_session_time_range(text)
+            if slot_num == 5 and not start_time:
+                start_time, end_time = '18:00', '19:30'
 
-            new_excel_keys.add((date_val, slot_num))
-
-            # A session is "locked" (immutable) if its date is strictly before today
             is_locked = date_val < today
 
-            existing = ClassSession.query.filter_by(date=date_val, slot=slot_num, cohort=cohort).first()
+            if has_section_col:
+                candidates = ClassSession.query.filter_by(date=date_val, slot=slot_num, cohort=cohort).all()
+                existing = None
+                for cand in candidates:
+                    if cand.id in seen_session_ids:
+                        continue
+                    if course_obj and cand.course_id == course_obj.id:
+                        existing = cand
+                        break
+                    if not course_obj and cand.course_id is None and cand.subject_raw == text:
+                        existing = cand
+                        break
+            else:
+                new_excel_keys.add((date_val, slot_num))
+                existing = ClassSession.query.filter_by(date=date_val, slot=slot_num, cohort=cohort).first()
 
             if existing:
+                seen_session_ids.add(existing.id)
                 if is_locked:
-                    # Preserve historical schedule data, but backfill only the
-                    # new interval metadata when this additive feature is first imported.
                     existing.start_time, existing.end_time = start_time, end_time
                     continue
-                # Future session: update schedule metadata only (preserve admin notes)
                 existing.subject_raw = text
                 existing.start_time, existing.end_time = start_time, end_time
                 existing.course_id   = course_obj.id if course_obj else None
                 existing.is_special  = is_special
                 existing.day_name    = day_name
             else:
-                # New session: insert
                 session_obj = ClassSession(
                     date=date_val,
                     day_name=day_name,
@@ -332,13 +512,19 @@ def import_excel(source, cohort='PGP1'):
                     is_special=is_special,
                 )
                 db.session.add(session_obj)
+                db.session.flush()
+                seen_session_ids.add(session_obj.id)
 
     # Remove future sessions that no longer appear in the new Excel
     # (Only safe to remove sessions that haven't started yet)
     future_sessions = ClassSession.query.filter(ClassSession.date >= today, ClassSession.cohort == cohort).all()
     for s in future_sessions:
-        if (s.date, s.slot) not in new_excel_keys:
-            db.session.delete(s)
+        if has_section_col:
+            if s.id not in seen_session_ids:
+                db.session.delete(s)
+        else:
+            if (s.date, s.slot) not in new_excel_keys:
+                db.session.delete(s)
 
     db.session.commit()
     _mark_synced()

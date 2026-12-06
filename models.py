@@ -65,6 +65,7 @@ class Course(db.Model):
     short_name = db.Column(db.String(20))   # e.g., "FRA", "MM", "DS-I"
     color = db.Column(db.String(7), default='#2952CC')  # IIM Royal Blue
     course_link = db.Column(db.String(500), nullable=True)  # optional URL
+    cohort = db.Column(db.String(4), nullable=False, default='PGP1', index=True)
 
     def to_dict(self):
         return {
@@ -77,6 +78,7 @@ class Course(db.Model):
             'short_name': self.short_name,
             'color': self.color,
             'course_link': self.course_link or '',
+            'cohort': self.cohort or 'PGP1',
         }
 
 

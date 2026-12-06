@@ -165,11 +165,35 @@ def create_app(config_class=Config):
                     connection.exec_driver_sql("ALTER TABLE \"user\" ADD COLUMN pgp_cohort VARCHAR(4) NOT NULL DEFAULT 'PGP1'")
                 if 'cohort_setup_complete' not in user_columns:
                     connection.exec_driver_sql('ALTER TABLE "user" ADD COLUMN cohort_setup_complete BOOLEAN NOT NULL DEFAULT FALSE')
+        if 'course' in inspector.get_table_names():
+            course_columns = {column['name'] for column in inspector.get_columns('course')}
+            if 'cohort' not in course_columns:
+                with db.engine.begin() as connection:
+                    connection.exec_driver_sql("ALTER TABLE course ADD COLUMN cohort VARCHAR(4) NOT NULL DEFAULT 'PGP1'")
+                    connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_course_cohort ON course (cohort)')
+                    connection.exec_driver_sql(
+                        "UPDATE course SET cohort = 'PGP2' "
+                        "WHERE code LIKE 'MBA-BA6%' "
+                        "OR (code NOT LIKE 'MBA-BA1%' AND code NOT LIKE 'MBA-BA2%' "
+                        "AND id IN (SELECT DISTINCT course_id FROM class_session WHERE cohort = 'PGP2' AND course_id IS NOT NULL))"
+                    )
         if 'class_session' in inspector.get_table_names():
             session_columns = {column['name'] for column in inspector.get_columns('class_session')}
             if 'cohort' not in session_columns:
                 with db.engine.begin() as connection:
                     connection.exec_driver_sql("ALTER TABLE class_session ADD COLUMN cohort VARCHAR(4) NOT NULL DEFAULT 'PGP1'")
+        if 'course' in inspector.get_table_names():
+            course_columns = {column['name'] for column in inspector.get_columns('course')}
+            if 'cohort' not in course_columns:
+                with db.engine.begin() as connection:
+                    connection.exec_driver_sql("ALTER TABLE course ADD COLUMN cohort VARCHAR(4) NOT NULL DEFAULT 'PGP1'")
+                    connection.exec_driver_sql('CREATE INDEX IF NOT EXISTS ix_course_cohort ON course (cohort)')
+                    connection.exec_driver_sql(
+                        "UPDATE course SET cohort = 'PGP2' "
+                        "WHERE code LIKE 'MBA-BA6%' "
+                        "OR (code NOT LIKE 'MBA-BA1%' AND code NOT LIKE 'MBA-BA2%' "
+                        "AND id IN (SELECT DISTINCT course_id FROM class_session WHERE cohort = 'PGP2' AND course_id IS NOT NULL))"
+                    )
         if 'class_session' in inspector.get_table_names():
             from models import Reminder
             Reminder.__table__.create(bind=db.engine, checkfirst=True)

@@ -34,6 +34,7 @@ const SLOT_TIMES = {
   2: { start: '12:00', end: '13:30', label: '12:00 PM' },
   3: { start: '14:30', end: '16:00', label: '02:30 PM' },
   4: { start: '16:30', end: '18:00', label: '04:30 PM' },
+  5: { start: '18:00', end: '19:30', label: '06:00 PM' },
 };
 
 function sessionTimes(session) {
@@ -111,9 +112,10 @@ async function openCohortSettings() {
   try {
     cohortSetupState = await api('/api/cohort-settings');
     document.querySelectorAll('input[name="pgpCohort"]').forEach(input => input.checked = input.value === cohortSetupState.cohort);
+    const pgp2Courses = (cohortSetupState.courses || []).filter(course => !course.cohort || course.cohort === 'PGP2');
     el('cohortSubjects').style.display = cohortSetupState.cohort === 'PGP2' ? '' : 'none';
-    el('cohortSubjects').innerHTML = cohortSetupState.courses.length
-      ? cohortSetupState.courses.map(course => `
+    el('cohortSubjects').innerHTML = pgp2Courses.length
+      ? pgp2Courses.map(course => `
           <label class="cohort-subject-option"><input type="checkbox" value="${course.id}" ${cohortSetupState.selected_course_ids.includes(course.id) ? 'checked' : ''}><span>${escHtml(course.short_name || course.code)}</span><small>${escHtml(course.name)}</small></label>
         `).join('')
       : '<div class="cohort-subject-empty">No PGP 2 subjects are available yet. Sync the PGP 2 timetable first.</div>';
@@ -828,6 +830,13 @@ function renderCourses(courses) {
           </div>
         </div>`;
     }).join('');
+  }
+
+  const isPgp2List = courses.some(c => c.cohort === 'PGP2') && !courses.some(c => c.cohort === 'PGP1');
+  if (isPgp2List) {
+    el('coursesGrid').innerHTML = buildCards(courses);
+    el('term1Section').style.display = 'none';
+    return;
   }
 
   // Render Term II (always visible)

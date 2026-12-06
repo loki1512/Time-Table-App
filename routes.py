@@ -285,6 +285,9 @@ def api_sessions_week():
 @main_bp.route('/api/courses')
 @login_required
 def api_courses():
+    if current_user.is_admin and request.args.get('all') == '1':
+        courses = Course.query.order_by(Course.cohort, Course.code).all()
+        return jsonify([c.to_dict() for c in courses])
     visible_course_ids = [row[0] for row in _visible_sessions().with_entities(ClassSession.course_id).filter(ClassSession.course_id.isnot(None)).distinct().all()]
     courses = Course.query.filter(Course.id.in_(visible_course_ids)).all() if visible_course_ids else []
     return jsonify([c.to_dict() for c in courses])
@@ -305,11 +308,12 @@ def _visible_sessions():
 @login_required
 def cohort_settings():
     if request.method == 'GET':
-        available_ids = [row[0] for row in ClassSession.query.with_entities(ClassSession.course_id).filter(
-            ClassSession.cohort == 'PGP2', ClassSession.course_id.isnot(None)
-        ).distinct().all()]
-        courses = Course.query.filter(Course.id.in_(available_ids)).order_by(Course.name).all() if available_ids else []
-        selected_ids = [row.course_id for row in UserSelectedCourse.query.filter_by(user_id=current_user.id).all()]
+        courses = Course.query.filter_by(cohort='PGP2').order_by(Course.name).all()
+        pgp2_ids = {course.id for course in courses}
+        selected_ids = [
+            row.course_id for row in UserSelectedCourse.query.filter_by(user_id=current_user.id).all()
+            if row.course_id in pgp2_ids
+        ]
         return jsonify({
             'cohort': current_user.pgp_cohort,
             'setup_complete': current_user.cohort_setup_complete,
@@ -324,9 +328,7 @@ def cohort_settings():
     selected_ids = data.get('selected_course_ids', [])
     if not isinstance(selected_ids, list):
         return jsonify({'error': 'Subject selections must be a list'}), 400
-    available_ids = {row[0] for row in ClassSession.query.with_entities(ClassSession.course_id).filter(
-        ClassSession.cohort == 'PGP2', ClassSession.course_id.isnot(None)
-    ).distinct().all()}
+    available_ids = {row[0] for row in Course.query.with_entities(Course.id).filter_by(cohort='PGP2').all()}
     try:
         selected_ids = {int(course_id) for course_id in selected_ids}
     except (TypeError, ValueError):
