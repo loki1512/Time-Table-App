@@ -718,9 +718,18 @@ async function loadGoogleOAuthStatus() {
       }
     }
   } catch (err) {
+    if (redirectEl && (!redirectEl.textContent || redirectEl.textContent === 'Loading...')) {
+      redirectEl.textContent = `${window.location.origin}/api/admin/google-oauth/callback`;
+    }
     if (badge) {
       badge.className = 'oauth-status-badge disconnected';
       badge.textContent = 'OAuth status unavailable';
+    }
+    const result = el('googleSyncResult');
+    if (result && err && err.message) {
+      result.className = 'import-result error';
+      result.textContent = '[OAuth Status Error] ' + err.message;
+      result.style.display = 'block';
     }
   }
 }

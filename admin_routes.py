@@ -408,20 +408,25 @@ def admin_google_oauth_status():
     if err:
         return err
 
-    cred = get_google_oauth_credential()
-    status_data = cred.to_status_dict() if cred else {
-        'connected': False,
-        'email': '',
-        'hosted_domain': '',
-        'allowed_domain': '',
-        'pgp1_sheet_source': '',
-        'pgp2_sheet_source': '',
-        'scopes': '',
-        'updated_at': None,
-    }
+    try:
+        cred = get_google_oauth_credential()
+        status_data = cred.to_status_dict() if cred else {
+            'connected': False,
+            'email': '',
+            'hosted_domain': '',
+            'allowed_domain': '',
+            'pgp1_sheet_source': '',
+            'pgp2_sheet_source': '',
+            'scopes': '',
+            'updated_at': None,
+        }
+        allowed_domain = get_effective_allowed_domain(cred)
+    except Exception as exc:
+        return jsonify({'error': f'Database schema error for Google OAuth: {exc}'}), 500
+
     status_data.update({
         'client_configured': bool(Config.GOOGLE_OAUTH_CLIENT_ID and Config.GOOGLE_OAUTH_CLIENT_SECRET),
-        'allowed_domain': get_effective_allowed_domain(cred),
+        'allowed_domain': allowed_domain,
         'default_allowed_domain': normalize_domain(Config.GOOGLE_OAUTH_ALLOWED_DOMAIN),
         'env_pgp1_configured': bool(Config.GOOGLE_SHEET_SYNC_URL),
         'env_pgp2_configured': bool(Config.GOOGLE_SHEET_SYNC_URL_PGP2),

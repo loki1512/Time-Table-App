@@ -142,6 +142,22 @@ def create_app(config_class=Config):
             UserSelectedCourse.__table__.create(bind=db.engine, checkfirst=True)
         if 'user' in inspector.get_table_names():
             GoogleOAuthCredential.__table__.create(bind=db.engine, checkfirst=True)
+            if 'google_oauth_credential' in inspector.get_table_names():
+                oauth_cols = inspector.get_columns('google_oauth_credential')
+                oauth_col_names = {c['name'] for c in oauth_cols}
+                with db.engine.begin() as connection:
+                    if 'allowed_domain' not in oauth_col_names:
+                        connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN allowed_domain VARCHAR(120)')
+                    if 'pgp1_sheet_source' not in oauth_col_names:
+                        connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN pgp1_sheet_source VARCHAR(500)')
+                    if 'pgp2_sheet_source' not in oauth_col_names:
+                        connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN pgp2_sheet_source VARCHAR(500)')
+                    if db.engine.dialect.name == 'postgresql':
+                        for col in oauth_cols:
+                            if col['name'] in ('email', 'refresh_token') and col.get('nullable') is False:
+                                connection.exec_driver_sql(
+                                    f"ALTER TABLE google_oauth_credential ALTER COLUMN {col['name']} DROP NOT NULL"
+                                )
         if 'user' in inspector.get_table_names():
             user_columns = {column['name'] for column in inspector.get_columns('user')}
             with db.engine.begin() as connection:
