@@ -842,3 +842,57 @@ a.acc-link-tag:hover {
   width: auto;
   min-width: 175px;
 }
+
+.oauth-telemetry-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.oauth-telemetry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.oauth-telemetry-label {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.oauth-telemetry-value {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.oauth-sync-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+}
+
+.oauth-sync-pill.success {
+  background: rgba(16,185,129,0.14);
+  border-color: rgba(16,185,129,0.35);
+  color: var(--success);
+}
+
+.oauth-sync-pill.failure {
+  background: rgba(239,68,68,0.12);
+  border-color: rgba(239,68,68,0.35);
+  color: var(--danger);
+}
+
+.oauth-sync-pill.neutral {
+  background: rgba(255,255,255,0.05);
+  color: var(--text-2);
+}

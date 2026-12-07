@@ -433,6 +433,11 @@ def admin_google_oauth_status():
             'allowed_domain': '',
             'pgp1_sheet_source': '',
             'pgp2_sheet_source': '',
+            'last_sync_at': None,
+            'pgp1_last_sync_status': '',
+            'pgp1_last_sync_message': '',
+            'pgp2_last_sync_status': '',
+            'pgp2_last_sync_message': '',
             'scopes': '',
             'updated_at': None,
         }

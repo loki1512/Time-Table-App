@@ -686,8 +686,29 @@ def _decode_xlsx_payload(content):
     return None
 
 
-def sync_from_google_sheet(sync_url=None, cohort='PGP1'):
-    """Fetch timetable from Google Drive (via OAuth) or Apps Script Web App proxy."""
+def _record_google_sync_result(cohort, ok, message):
+    """Persist last sync timestamp and per-cohort Success/Failure status."""
+    from datetime import timezone
+    try:
+        cred = get_or_create_google_oauth_credential()
+        now_utc = datetime.now(timezone.utc)
+        cred.last_sync_at = now_utc
+        status_label = 'Success' if ok else 'Failure'
+        msg_text = (message or '')[:500]
+        if (cohort or 'PGP1').strip().upper() == 'PGP2':
+            cred.pgp2_last_sync_status = status_label
+            cred.pgp2_last_sync_message = msg_text
+        else:
+            cred.pgp1_last_sync_status = status_label
+            cred.pgp1_last_sync_message = msg_text
+        cred.updated_at = now_utc
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
+
+def _fetch_and_import_google_sheet(sync_url=None, cohort='PGP1'):
+    """Core fetch + import for sync_from_google_sheet."""
     import io
     from urllib.error import HTTPError
     from urllib.request import urlopen, Request
@@ -763,7 +784,15 @@ def sync_from_google_sheet(sync_url=None, cohort='PGP1'):
         import_excel(stream, cohort=cohort)  # import_excel calls _mark_synced internally
         return True, f"Timetable ({cohort}) successfully synced from Google!"
     except Exception as e:
+        db.session.rollback()
         return False, f"Failed to sync: {str(e)}"
+
+
+def sync_from_google_sheet(sync_url=None, cohort='PGP1'):
+    """Fetch timetable from Google Drive (via OAuth) or Apps Script Web App proxy."""
+    ok, msg = _fetch_and_import_google_sheet(sync_url=sync_url, cohort=cohort)
+    _record_google_sync_result(cohort, ok, msg)
+    return ok, msg
 
 
 OAUTH_SYNC_INTERVAL_HOURS = 3

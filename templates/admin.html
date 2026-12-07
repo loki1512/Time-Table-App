@@ -244,6 +244,21 @@
                   <span class="badge" style="background:rgba(16,185,129,0.15); color:var(--success); padding:4px 10px; border-radius:6px; display:inline-block;">✓ Auto-syncs every 3 hours via Google OAuth</span>
                 </div>
 
+                <div class="oauth-telemetry-box" id="oauthSyncTelemetryBox">
+                  <div class="oauth-telemetry-row">
+                    <span class="oauth-telemetry-label">Last Sync - Time:</span>
+                    <span class="oauth-telemetry-value" id="lastSyncTimeText">Never</span>
+                  </div>
+                  <div class="oauth-telemetry-row">
+                    <span class="oauth-telemetry-label">Last Sync for PGP 1 Status:</span>
+                    <span class="oauth-sync-pill neutral" id="pgp1SyncStatusBadge">Not synced yet</span>
+                  </div>
+                  <div class="oauth-telemetry-row">
+                    <span class="oauth-telemetry-label">Last Sync for PGP 2 Status:</span>
+                    <span class="oauth-sync-pill neutral" id="pgp2SyncStatusBadge">Not synced yet</span>
+                  </div>
+                </div>
+
                 <div class="import-result" id="googleSyncResult" style="display:none"></div>
               </div>
 
@@ -640,7 +655,7 @@
     </div>
   </div>
 
-  <script src="/static/js/admin.js?v=3.8"></script>
+  <script src="/static/js/admin.js?v=3.9"></script>
 </body>
 </html>
 

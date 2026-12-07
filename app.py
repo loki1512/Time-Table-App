@@ -152,6 +152,17 @@ def create_app(config_class=Config):
                         connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN pgp1_sheet_source VARCHAR(500)')
                     if 'pgp2_sheet_source' not in oauth_col_names:
                         connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN pgp2_sheet_source VARCHAR(500)')
+                    if 'last_sync_at' not in oauth_col_names:
+                        ts_type = 'TIMESTAMPTZ' if db.engine.dialect.name == 'postgresql' else 'DATETIME'
+                        connection.exec_driver_sql(f'ALTER TABLE google_oauth_credential ADD COLUMN last_sync_at {ts_type}')
+                    if 'pgp1_last_sync_status' not in oauth_col_names:
+                        connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN pgp1_last_sync_status VARCHAR(20)')
+                    if 'pgp1_last_sync_message' not in oauth_col_names:
+                        connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN pgp1_last_sync_message TEXT')
+                    if 'pgp2_last_sync_status' not in oauth_col_names:
+                        connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN pgp2_last_sync_status VARCHAR(20)')
+                    if 'pgp2_last_sync_message' not in oauth_col_names:
+                        connection.exec_driver_sql('ALTER TABLE google_oauth_credential ADD COLUMN pgp2_last_sync_message TEXT')
                     if db.engine.dialect.name == 'postgresql':
                         for col in oauth_cols:
                             if col['name'] in ('email', 'refresh_token') and col.get('nullable') is False:

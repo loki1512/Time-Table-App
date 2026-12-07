@@ -681,6 +681,39 @@ async function loadExcelFiles() {
   await loadGoogleOAuthStatus();
 }
 
+function _renderCohortSyncBadge(elId, status, message) {
+  const badge = el(elId);
+  if (!badge) return;
+  if (status === 'Success') {
+    badge.className = 'oauth-sync-pill success';
+    badge.textContent = 'Success';
+    badge.title = message || 'Last sync succeeded';
+  } else if (status === 'Failure') {
+    badge.className = 'oauth-sync-pill failure';
+    badge.textContent = 'Failure';
+    badge.title = message || 'Last sync failed';
+  } else {
+    badge.className = 'oauth-sync-pill neutral';
+    badge.textContent = 'Not synced yet';
+    badge.title = '';
+  }
+}
+
+function _formatLastSyncTime(isoStr) {
+  if (!isoStr) return 'Never';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
+}
+
 async function loadGoogleOAuthStatus() {
   const badge = el('oauthConnectionBadge');
   const missingBanner = el('oauthClientMissingBanner');
@@ -692,6 +725,7 @@ async function loadGoogleOAuthStatus() {
   const pgp2Hint = el('oauthPgp2EnvHint');
   const connectBtn = el('oauthConnectBtn');
   const disconnectBtn = el('oauthDisconnectBtn');
+  const lastSyncEl = el('lastSyncTimeText');
 
   try {
     const data = await api('/api/admin/google-oauth/status');
@@ -701,6 +735,9 @@ async function loadGoogleOAuthStatus() {
     if (pgp2Input) pgp2Input.value = data.pgp2_sheet_source || '';
     if (pgp1Hint) pgp1Hint.textContent = (!data.pgp1_sheet_source && data.env_pgp1_configured) ? '(env fallback active)' : '';
     if (pgp2Hint) pgp2Hint.textContent = (!data.pgp2_sheet_source && data.env_pgp2_configured) ? '(env fallback active)' : '';
+    if (lastSyncEl) lastSyncEl.textContent = _formatLastSyncTime(data.last_sync_at);
+    _renderCohortSyncBadge('pgp1SyncStatusBadge', data.pgp1_last_sync_status, data.pgp1_last_sync_message);
+    _renderCohortSyncBadge('pgp2SyncStatusBadge', data.pgp2_last_sync_status, data.pgp2_last_sync_message);
 
     if (missingBanner) {
       missingBanner.style.display = data.client_configured ? 'none' : 'block';
@@ -831,6 +868,7 @@ async function syncGoogleSheet() {
     result.style.display = 'block';
     showToast(err.message, 'error');
   } finally {
+    await loadGoogleOAuthStatus();
     btn.disabled = false;
     btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg> Sync Timetable Now';
   }

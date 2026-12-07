@@ -255,6 +255,11 @@ class GoogleOAuthCredential(db.Model):
     allowed_domain = db.Column(db.String(120), nullable=True)
     pgp1_sheet_source = db.Column(db.String(500), nullable=True)
     pgp2_sheet_source = db.Column(db.String(500), nullable=True)
+    last_sync_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    pgp1_last_sync_status = db.Column(db.String(20), nullable=True)
+    pgp1_last_sync_message = db.Column(db.Text, nullable=True)
+    pgp2_last_sync_status = db.Column(db.String(20), nullable=True)
+    pgp2_last_sync_message = db.Column(db.Text, nullable=True)
     connected_by_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -265,6 +270,15 @@ class GoogleOAuthCredential(db.Model):
     def is_connected(self):
         return bool(self.refresh_token and self.email)
 
+    @staticmethod
+    def _iso_utc(dt):
+        if not dt:
+            return None
+        from datetime import timezone
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc).isoformat()
+        return dt.isoformat()
+
     def to_status_dict(self):
         return {
             'connected': self.is_connected,
@@ -273,8 +287,13 @@ class GoogleOAuthCredential(db.Model):
             'allowed_domain': self.allowed_domain or '',
             'pgp1_sheet_source': self.pgp1_sheet_source or '',
             'pgp2_sheet_source': self.pgp2_sheet_source or '',
+            'last_sync_at': self._iso_utc(self.last_sync_at),
+            'pgp1_last_sync_status': self.pgp1_last_sync_status or '',
+            'pgp1_last_sync_message': self.pgp1_last_sync_message or '',
+            'pgp2_last_sync_status': self.pgp2_last_sync_status or '',
+            'pgp2_last_sync_message': self.pgp2_last_sync_message or '',
             'scopes': self.scopes or '',
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+            'updated_at': self._iso_utc(self.updated_at),
         }
 
 
