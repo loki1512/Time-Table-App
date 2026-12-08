@@ -428,6 +428,18 @@ def import_excel(source, cohort='PGP1'):
     for row in ws.iter_rows(min_row=header_row_idx + 1, max_row=ws.max_row, values_only=True):
         if not row:
             continue
+        # Some workbooks include a compact reference table after the main
+        # timetable, with its own Date / Day header. Do not parse that table
+        # as another set of sessions (it has no slot columns and can create
+        # duplicate exams in the first timetable slot).
+        if (
+            row[0] is not None
+            and str(row[0]).strip().lower() == 'date'
+            and len(row) > 1
+            and row[1] is not None
+            and str(row[1]).strip().lower() == 'day'
+        ):
+            break
         if isinstance(row[0], datetime):
             current_date_val = _normalize_excel_date(row[0], prev_date=prev_date_val)
             prev_date_val = current_date_val
