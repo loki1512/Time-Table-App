@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -7,10 +8,12 @@
   <title>Admin Panel â€“ IIM Sambalpur Timetable</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/style.css?v=3.0" />
   <link rel="stylesheet" href="/static/css/admin.css?v=3.1" />
 </head>
+
 <body>
   <div class="app-shell" id="app">
     <!-- Sidebar -->
@@ -19,10 +22,16 @@
         <div class="sidebar-logo">
           <div class="logo-icon-sm">
             <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
-              <rect width="32" height="32" rx="8" fill="url(#sideGrad2)"/>
-              <path d="M8 22l4-12h8l4 12" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M10 18h12" stroke="white" stroke-width="2" stroke-linecap="round"/>
-              <defs><linearGradient id="sideGrad2" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#2952CC"/><stop offset="1" stop-color="#C9A227"/></linearGradient></defs>
+              <rect width="32" height="32" rx="8" fill="url(#sideGrad2)" />
+              <path d="M8 22l4-12h8l4 12" stroke="white" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round" />
+              <path d="M10 18h12" stroke="white" stroke-width="2" stroke-linecap="round" />
+              <defs>
+                <linearGradient id="sideGrad2" x1="0" y1="0" x2="32" y2="32">
+                  <stop stop-color="#2952CC" />
+                  <stop offset="1" stop-color="#C9A227" />
+                </linearGradient>
+              </defs>
             </svg>
           </div>
           <div class="sidebar-brand">
@@ -31,40 +40,67 @@
           </div>
         </div>
         <button class="sidebar-close" onclick="closeSidebar()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
         </button>
       </div>
 
       <nav class="sidebar-nav">
         <button class="nav-item active" onclick="showAdminView('sessions')" id="navSessions">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
           <span>Sessions</span>
         </button>
         <button class="nav-item" onclick="showAdminView('courses')" id="navCourses">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </svg>
           <span>Courses</span>
         </button>
         <button class="nav-item" onclick="showAdminView('users')" id="navUsers">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
           <span>Users</span>
         </button>
         <button class="nav-item" onclick="showAdminView('import')" id="navImport">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
           <span>Import Excel</span>
         </button>
         <button class="nav-item" onclick="showAdminView('slots')" id="navSlots">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
           <span>Time Slots</span>
         </button>
         <button class="nav-item" onclick="showAdminView('broadcast')" id="navBroadcast">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            <line x1="2" y1="2" x2="22" y2="22" />
+          </svg>
           <span>Broadcast Alerts</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <a href="/" class="nav-item">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
           <span>Back to App</span>
         </a>
         <div class="user-card">
@@ -74,7 +110,11 @@
             <div class="user-role">Administrator</div>
           </div>
           <a href="/logout" class="logout-btn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
           </a>
         </div>
       </div>
@@ -85,12 +125,19 @@
     <main class="main-content">
       <header class="topbar">
         <button class="menu-btn" onclick="openSidebar()">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
         </button>
         <div class="topbar-title" id="adminTopbarTitle">Sessions</div>
         <div class="topbar-actions">
           <button class="btn-primary btn-sm" id="topbarAddBtn" onclick="openAddModal()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
             Add
           </button>
         </div>
@@ -128,11 +175,18 @@
         <section class="view" id="adminViewUsers">
           <div class="users-toolbar">
             <div class="users-search-wrap">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-              <input type="text" id="usersSearch" class="users-search" placeholder="Search users…" oninput="filterUsersTable()" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+              <input type="text" id="usersSearch" class="users-search" placeholder="Search users…"
+                oninput="filterUsersTable()" />
             </div>
             <button class="btn-primary btn-sm" id="addUserBtn" onclick="openUserModal()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
               Add User
             </button>
           </div>
@@ -148,7 +202,9 @@
                 </tr>
               </thead>
               <tbody id="usersTableBody">
-                <tr><td colspan="5" class="loading-text">Loading users…</td></tr>
+                <tr>
+                  <td colspan="5" class="loading-text">Loading users…</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -160,7 +216,13 @@
 
             <div class="import-hero">
               <div class="import-icon">
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="12" y2="12"/><line x1="15" y1="15" x2="12" y2="12"/></svg>
+                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                  <line x1="12" y1="18" x2="12" y2="12" />
+                  <line x1="9" y1="15" x2="12" y2="12" />
+                  <line x1="15" y1="15" x2="12" y2="12" />
+                </svg>
               </div>
               <h2 class="import-title">Import from Excel</h2>
               <p class="import-desc">Choose how to import your timetable. This will overwrite all existing sessions.</p>
@@ -173,16 +235,21 @@
               <div class="import-card featured-sync-card oauth-sync-card" id="googleSyncCard">
                 <div class="oauth-card-top">
                   <div class="import-card-header">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                      <line x1="4" y1="22" x2="4" y2="15" />
+                    </svg>
                     <h3>Google OAuth Sync (Institution Only)</h3>
                   </div>
                   <span class="oauth-status-badge disconnected" id="oauthConnectionBadge">Checking OAuth...</span>
                 </div>
 
-                <p class="import-card-desc">Connect an institution Google account to export private/domain-restricted Google Sheets directly via Google Drive API, or use an Apps Script URL.</p>
+                <p class="import-card-desc">Connect an institution Google account to export private/domain-restricted
+                  Google Sheets directly via Google Drive API, or use an Apps Script URL.</p>
 
                 <div class="oauth-alert-box" id="oauthClientMissingBanner" style="display:none;">
-                  <strong>Server OAuth Credentials Needed:</strong> Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and <code>GOOGLE_OAUTH_CLIENT_SECRET</code> in your <code>.env</code> or Render Environment Variables.
+                  <strong>Server OAuth Credentials Needed:</strong> Set <code>GOOGLE_OAUTH_CLIENT_ID</code> and
+                  <code>GOOGLE_OAUTH_CLIENT_SECRET</code> in your <code>.env</code> or Render Environment Variables.
                 </div>
 
                 <div class="oauth-redirect-box">
@@ -191,18 +258,41 @@
                   <button type="button" class="btn-secondary btn-xs" onclick="copyOAuthRedirectUri()">Copy</button>
                 </div>
 
-                <div class="oauth-config-grid">
-                  <div class="form-group">
-                    <label class="form-label" for="oauthAllowedDomain">Allowed Institution Domain</label>
-                    <input type="text" id="oauthAllowedDomain" class="form-input" placeholder="iimsambalpur.ac.in" />
+                <div class="form-group">
+                  <label class="form-label" for="oauthAllowedDomain">Allowed Institution Domain</label>
+                  <input type="text" id="oauthAllowedDomain" class="form-input" placeholder="iimsambalpur.ac.in" />
+                </div>
+
+                <div class="oauth-accounts-grid">
+                  <div class="oauth-account-box">
+                    <div class="oauth-account-head">
+                      <span class="oauth-account-title">PGP1 OAuth Account</span>
+                      <span class="oauth-status-badge disconnected" id="oauthPgp1AccountBadge">Not Connected</span>
+                    </div>
+                    <div class="oauth-connect-actions">
+                      <button type="button" class="btn-primary btn-sm" id="oauthConnectPgp1Btn" onclick="connectGoogleOAuth('PGP1')">
+                        Connect PGP1 Google
+                      </button>
+                      <button type="button" class="btn-secondary btn-sm oauth-disconnect-btn" id="oauthDisconnectPgp1Btn"
+                        onclick="disconnectGoogleOAuth('PGP1')" style="display:none;">
+                        Disconnect
+                      </button>
+                    </div>
                   </div>
-                  <div class="oauth-connect-actions">
-                    <button type="button" class="btn-primary" id="oauthConnectBtn" onclick="connectGoogleOAuth()">
-                      Connect Institution Google
-                    </button>
-                    <button type="button" class="btn-secondary oauth-disconnect-btn" id="oauthDisconnectBtn" onclick="disconnectGoogleOAuth()" style="display:none;">
-                      Disconnect
-                    </button>
+                  <div class="oauth-account-box">
+                    <div class="oauth-account-head">
+                      <span class="oauth-account-title">PGP2 OAuth Account <span style="font-weight:400;color:var(--text-3);">(optional)</span></span>
+                      <span class="oauth-status-badge disconnected" id="oauthPgp2AccountBadge">Not Connected</span>
+                    </div>
+                    <div class="oauth-connect-actions">
+                      <button type="button" class="btn-primary btn-sm" id="oauthConnectPgp2Btn" onclick="connectGoogleOAuth('PGP2')">
+                        Connect PGP2 Google
+                      </button>
+                      <button type="button" class="btn-secondary btn-sm oauth-disconnect-btn" id="oauthDisconnectPgp2Btn"
+                        onclick="disconnectGoogleOAuth('PGP2')" style="display:none;">
+                        Disconnect
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -212,14 +302,16 @@
                       PGP1 Google Sheet URL / ID
                       <span class="oauth-env-hint" id="oauthPgp1EnvHint"></span>
                     </label>
-                    <input type="text" id="oauthPgp1Source" class="form-input" placeholder="https://docs.google.com/spreadsheets/d/... or Apps Script URL" />
+                    <input type="text" id="oauthPgp1Source" class="form-input"
+                      placeholder="https://docs.google.com/spreadsheets/d/... or Apps Script URL" />
                   </div>
                   <div class="form-group">
                     <label class="form-label" for="oauthPgp2Source">
                       PGP2 Google Sheet URL / ID <span style="font-weight:400;color:var(--text-3);">(optional)</span>
                       <span class="oauth-env-hint" id="oauthPgp2EnvHint"></span>
                     </label>
-                    <input type="text" id="oauthPgp2Source" class="form-input" placeholder="https://docs.google.com/spreadsheets/d/... or Apps Script URL" />
+                    <input type="text" id="oauthPgp2Source" class="form-input"
+                      placeholder="https://docs.google.com/spreadsheets/d/... or Apps Script URL" />
                   </div>
                 </div>
 
@@ -234,14 +326,21 @@
                       <option value="PGP2">PGP2 Only</option>
                     </select>
                     <button class="btn-primary btn-lg" id="googleSyncBtn" onclick="syncGoogleSheet()">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <polyline points="23 4 23 10 17 10" />
+                        <polyline points="1 20 1 14 7 14" />
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+                      </svg>
                       Sync Timetable Now
                     </button>
                   </div>
                 </div>
 
                 <div class="sync-status-indicator" id="syncStatusIndicator" style="font-size:12px;">
-                  <span class="badge" style="background:rgba(16,185,129,0.15); color:var(--success); padding:4px 10px; border-radius:6px; display:inline-block;">✓ Auto-syncs every 3 hours via Google OAuth</span>
+                  <span class="badge"
+                    style="background:rgba(16,185,129,0.15); color:var(--success); padding:4px 10px; border-radius:6px; display:inline-block;">✓
+                    Auto-syncs every 3 hours via Google OAuth</span>
                 </div>
 
                 <div class="oauth-telemetry-box" id="oauthSyncTelemetryBox">
@@ -265,21 +364,30 @@
               <!-- Option 2: Upload from local machine -->
               <div class="import-card" id="uploadCard">
                 <div class="import-card-header">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
                   <h3>Upload from Device</h3>
                 </div>
-                <p class="import-card-desc">Pick any <code>.xlsx</code> file from your computer. It is read in memory and <strong>never stored</strong> on disk.</p>
+                <p class="import-card-desc">Pick any <code>.xlsx</code> file from your computer. It is read in memory
+                  and <strong>never stored</strong> on disk.</p>
 
                 <!-- Drag-and-drop zone -->
-                <div class="drop-zone" id="dropZone"
-                     ondragover="handleDragOver(event)"
-                     ondragleave="handleDragLeave(event)"
-                     ondrop="handleDrop(event)"
-                     onclick="document.getElementById('excelUploadInput').click()">
-                  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  <p id="dropZoneText">Drag &amp; drop an <strong>.xlsx</strong> file here<br><span>or click to browse</span></p>
+                <div class="drop-zone" id="dropZone" ondragover="handleDragOver(event)"
+                  ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)"
+                  onclick="document.getElementById('excelUploadInput').click()">
+                  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
+                  <p id="dropZoneText">Drag &amp; drop an <strong>.xlsx</strong> file here<br><span>or click to
+                      browse</span></p>
                 </div>
-                <input type="file" id="excelUploadInput" accept=".xlsx" style="display:none" onchange="handleFileSelect(event)" />
+                <input type="file" id="excelUploadInput" accept=".xlsx" style="display:none"
+                  onchange="handleFileSelect(event)" />
 
                 <div class="form-group">
                   <label class="form-label" for="uploadCohortSelect">Target Cohort</label>
@@ -290,7 +398,11 @@
                 </div>
 
                 <button class="btn-primary btn-lg" id="uploadExcelBtn" onclick="uploadExcel()" disabled>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
                   Upload &amp; Import
                 </button>
                 <div class="import-result" id="uploadResult" style="display:none"></div>
@@ -299,10 +411,13 @@
               <!-- Option 3: Select from server files -->
               <div class="import-card">
                 <div class="import-card-header">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                  </svg>
                   <h3>Server File</h3>
                 </div>
-                <p class="import-card-desc">Choose from <code>.xlsx</code> files already present in the app directory on the server.</p>
+                <p class="import-card-desc">Choose from <code>.xlsx</code> files already present in the app directory on
+                  the server.</p>
 
                 <div class="form-group">
                   <label class="form-label" for="importCohortSelect">Target Cohort</label>
@@ -320,7 +435,11 @@
                 </div>
 
                 <button class="btn-primary btn-lg" id="importExcelBtn" onclick="importExcel()">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                  </svg>
                   Import Server File
                 </button>
                 <div class="import-result" id="importResult" style="display:none"></div>
@@ -329,7 +448,11 @@
             </div><!-- /.import-options-grid -->
 
             <div class="import-warning" style="margin-top: 24px;">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
               Both options will delete all existing sessions and re-import from the selected Excel file.
             </div>
 
@@ -343,10 +466,14 @@
             <div class="slots-header-row">
               <div>
                 <h2 class="slots-title">Time Slot Definitions</h2>
-                <p class="slots-desc">Manage the time slots used in the timetable. Sessions reference slots by their slot number.</p>
+                <p class="slots-desc">Manage the time slots used in the timetable. Sessions reference slots by their
+                  slot number.</p>
               </div>
               <button class="btn-primary btn-sm" onclick="openAddSlotModal()">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
                 Add Slot
               </button>
             </div>
@@ -360,11 +487,17 @@
         <section class="view" id="adminViewBroadcast">
           <div class="broadcast-container" style="max-width: 650px; margin: 0 auto;">
             <div class="import-hero" style="padding: 16px 0 24px;">
-              <div class="import-icon" style="color: var(--accent-3); background: rgba(201,162,39,0.12); border-color: rgba(201,162,39,0.3);">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              <div class="import-icon"
+                style="color: var(--accent-3); background: rgba(201,162,39,0.12); border-color: rgba(201,162,39,0.3);">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
               </div>
               <h2 class="import-title">Broadcast Push Notification</h2>
-              <p class="import-desc">Send instant custom alerts to all students &amp; faculty who have enabled push notifications on their devices.</p>
+              <p class="import-desc">Send instant custom alerts to all students &amp; faculty who have enabled push
+                notifications on their devices.</p>
               <div id="subscriberCountBadge" style="margin-top: 8px; font-size: 13px; color: var(--accent-2);">
                 <span>Loading active subscribers...</span>
               </div>
@@ -373,33 +506,47 @@
             <div class="import-card" style="gap: 18px;">
               <div class="form-group">
                 <label class="form-label">Notification Title</label>
-                <input type="text" id="notifTitle" class="form-input" placeholder="e.g. Schedule Change: FRA-1 Moved to Slot 3" required />
+                <input type="text" id="notifTitle" class="form-input"
+                  placeholder="e.g. Schedule Change: FRA-1 Moved to Slot 3" required />
               </div>
 
               <div class="form-group">
                 <label class="form-label">Message Body</label>
-                <textarea id="notifBody" class="form-input" rows="3" placeholder="e.g. Today's FRA-1 session with Prof. Seema Gupta has been moved from 9:30 AM to 2:00 PM." required></textarea>
+                <textarea id="notifBody" class="form-input" rows="3"
+                  placeholder="e.g. Today's FRA-1 session with Prof. Seema Gupta has been moved from 9:30 AM to 2:00 PM."
+                  required></textarea>
               </div>
 
               <div class="form-group">
-                <label class="form-label">Click Action URL <span style="font-weight:400;color:var(--text-3);font-size:12px;">(optional, defaults to Timetable)</span></label>
+                <label class="form-label">Click Action URL <span
+                    style="font-weight:400;color:var(--text-3);font-size:12px;">(optional, defaults to
+                    Timetable)</span></label>
                 <input type="text" id="notifUrl" class="form-input" placeholder="/" value="/" />
               </div>
 
               <!-- Live Preview Card -->
-              <div class="notif-preview-box" style="background: var(--bg-3); border: 1px solid var(--border-2); border-radius: var(--radius-sm); padding: 14px 16px;">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); margin-bottom: 8px;">Preview on Mobile / Desktop:</div>
+              <div class="notif-preview-box"
+                style="background: var(--bg-3); border: 1px solid var(--border-2); border-radius: var(--radius-sm); padding: 14px 16px;">
+                <div
+                  style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); margin-bottom: 8px;">
+                  Preview on Mobile / Desktop:</div>
                 <div style="display: flex; gap: 12px; align-items: flex-start;">
-                  <img src="/static/icons/icon-72.png" width="36" height="36" style="border-radius: 8px; flex-shrink: 0;" />
+                  <img src="/static/icons/icon-72.png" width="36" height="36"
+                    style="border-radius: 8px; flex-shrink: 0;" />
                   <div>
-                    <div id="previewTitle" style="font-weight: 600; font-size: 14px; color: var(--text);">Notification Title</div>
-                    <div id="previewBody" style="font-size: 12px; color: var(--text-2); margin-top: 2px;">Message body will appear here...</div>
+                    <div id="previewTitle" style="font-weight: 600; font-size: 14px; color: var(--text);">Notification
+                      Title</div>
+                    <div id="previewBody" style="font-size: 12px; color: var(--text-2); margin-top: 2px;">Message body
+                      will appear here...</div>
                   </div>
                 </div>
               </div>
 
               <button class="btn-primary btn-lg" id="sendBroadcastBtn" onclick="sendBroadcastNotification()">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
                 Send Notification to All Users
               </button>
               <div class="import-result" id="broadcastResult" style="display:none"></div>
@@ -417,7 +564,9 @@
       <div class="modal-header">
         <h3 class="modal-title" id="sessionModalTitle">Add Session</h3>
         <button class="modal-close" onclick="closeSessionModal()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
@@ -467,7 +616,9 @@
       <div class="modal-header">
         <h3 class="modal-title" id="courseModalTitle">Add Course</h3>
         <button class="modal-close" onclick="closeCourseModal()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
@@ -508,7 +659,8 @@
           <input type="text" id="courseFaculty" class="form-input" placeholder="Prof. Name" />
         </div>
         <div class="form-group">
-          <label class="form-label">Course Page Link <span style="font-weight:400;color:var(--text-3);font-size:12px;">(optional)</span></label>
+          <label class="form-label">Course Page Link <span
+              style="font-weight:400;color:var(--text-3);font-size:12px;">(optional)</span></label>
           <input type="url" id="courseLinkUrl" class="form-input" placeholder="https://lms.example.com/course/123" />
         </div>
         <div class="form-group">
@@ -532,13 +684,16 @@
       <div class="modal-header">
         <h3 class="modal-title" id="slotModalTitle">Add Time Slot</h3>
         <button class="modal-close" onclick="closeSlotModal()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="slotId" />
         <div class="form-group">
-          <label class="form-label">Slot Number <span style="font-weight:400;color:var(--text-3);font-size:12px">(unique integer, used to identify the slot)</span></label>
+          <label class="form-label">Slot Number <span style="font-weight:400;color:var(--text-3);font-size:12px">(unique
+              integer, used to identify the slot)</span></label>
           <input type="number" id="slotNumber" class="form-input" min="1" max="20" placeholder="e.g. 5" />
         </div>
         <div class="form-group">
@@ -572,7 +727,9 @@
       <div class="modal-header">
         <h3 class="modal-title" id="userModalTitle">Add User</h3>
         <button class="modal-close" onclick="closeUserModal()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
@@ -584,15 +741,21 @@
           </div>
           <div class="form-group">
             <label class="form-label">Email</label>
-            <input type="email" id="userModalEmail" class="form-input" placeholder="john@example.com" autocomplete="off" />
+            <input type="email" id="userModalEmail" class="form-input" placeholder="john@example.com"
+              autocomplete="off" />
           </div>
         </div>
         <div class="form-group" id="userModalPasswordGroup">
-          <label class="form-label">Password <span style="color:var(--text-3);font-weight:400;font-size:12px">(min 6 characters)</span></label>
+          <label class="form-label">Password <span style="color:var(--text-3);font-weight:400;font-size:12px">(min 6
+              characters)</span></label>
           <div class="password-input-wrap">
-            <input type="password" id="userModalPassword" class="form-input" placeholder="Set a password" autocomplete="new-password" />
+            <input type="password" id="userModalPassword" class="form-input" placeholder="Set a password"
+              autocomplete="new-password" />
             <button type="button" class="pwd-toggle" onclick="togglePwd('userModalPassword', this)" tabindex="-1">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
             </button>
           </div>
         </div>
@@ -604,7 +767,10 @@
               <span>Make this user an Admin</span>
             </label>
             <div class="super-admin-note" id="userModalSuperAdminNote" style="display:none">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path
+                  d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+              </svg>
               Only super-admin can change roles
             </div>
           </div>
@@ -623,27 +789,38 @@
       <div class="modal-header">
         <h3 class="modal-title" id="chpwdModalTitle">Change Password</h3>
         <button class="modal-close" onclick="closeChpwdModal()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
         </button>
       </div>
       <div class="modal-body">
         <input type="hidden" id="chpwdUserId" />
         <p id="chpwdModalDesc" style="font-size:13px;color:var(--text-2);margin-bottom:16px"></p>
         <div class="form-group">
-          <label class="form-label">New Password <span style="color:var(--text-3);font-weight:400;font-size:12px">(min 6 characters)</span></label>
+          <label class="form-label">New Password <span style="color:var(--text-3);font-weight:400;font-size:12px">(min 6
+              characters)</span></label>
           <div class="password-input-wrap">
-            <input type="password" id="chpwdNew" class="form-input" placeholder="New password" autocomplete="new-password" />
+            <input type="password" id="chpwdNew" class="form-input" placeholder="New password"
+              autocomplete="new-password" />
             <button type="button" class="pwd-toggle" onclick="togglePwd('chpwdNew', this)" tabindex="-1">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
             </button>
           </div>
         </div>
         <div class="form-group">
           <label class="form-label">Confirm Password</label>
           <div class="password-input-wrap">
-            <input type="password" id="chpwdConfirm" class="form-input" placeholder="Confirm password" autocomplete="new-password" />
+            <input type="password" id="chpwdConfirm" class="form-input" placeholder="Confirm password"
+              autocomplete="new-password" />
             <button type="button" class="pwd-toggle" onclick="togglePwd('chpwdConfirm', this)" tabindex="-1">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
             </button>
           </div>
         </div>
@@ -655,7 +832,7 @@
     </div>
   </div>
 
-  <script src="/static/js/admin.js?v=3.9"></script>
+  <script src="/static/js/admin.js?v=4.0"></script>
 </body>
-</html>
 
+</html>

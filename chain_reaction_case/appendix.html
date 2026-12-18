@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Harvest Hearth Foods — Appendix</title><style>
+@page {
+  size: 1280px 720px;
+  margin: 0;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+body {
+  font-family: 'Segoe UI', Inter, Arial, sans-serif;
+  background: #e5e9f0;
+  color: #102a43;
+}
+.slide {
+  width: 1280px;
+  height: 720px;
+  background: #f8fafc;
+  position: relative;
+  overflow: hidden;
+  page-break-after: always;
+  break-after: page;
+  display: flex;
+  flex-direction: column;
+}
+.slide:last-child {
+  page-break-after: auto;
+  break-after: auto;
+}
+/* Header Bar */
+.hdr {
+  height: 62px;
+  background: #0b1f3a;
+  color: #ffffff;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 4px solid #00a896;
+  flex-shrink: 0;
+}
+.hdr-left {
+  display: flex;
+  flex-direction: column;
+}
+.hdr-kicker {
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #5ce1e6;
+  font-weight: 700;
+}
+.hdr-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.hdr-tag {
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(92,225,230,0.4);
+  color: #e2e8f0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+/* Action Title Strip */
+.action-bar {
+  background: #eef4f8;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 8px 32px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f2942;
+  flex-shrink: 0;
+}
+.action-bar span { color: #007f73; font-weight: 700; }
+/* Body Grid */
+.body {
+  flex: 1;
+  padding: 16px 30px 14px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.row { display: flex; gap: 14px; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.f1 { flex: 1; }
+.f12 { flex: 1.2; }
+.f13 { flex: 1.3; }
+.f15 { flex: 1.5; }
+.f2 { flex: 2; }
+/* Cards */
+.card {
+  background: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 8px;
+  padding: 12px 14px;
+  box-shadow: 0 1px 3px rgba(15,41,66,0.05);
+}
+.card-navy {
+  background: #0b1f3a;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.card-teal {
+  background: #e6f7f5;
+  border: 1.5px solid #00a896;
+  border-radius: 8px;
+  padding: 11px 14px;
+}
+.card-amber {
+  background: #fff7ed;
+  border: 1.5px solid #f4a261;
+  border-radius: 8px;
+  padding: 11px 14px;
+}
+.card-red {
+  background: #fef2f2;
+  border: 1.5px solid #ef4444;
+  border-radius: 8px;
+  padding: 11px 14px;
+}
+.ctitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #0b1f3a;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card-navy .ctitle { color: #5ce1e6; }
+.badge {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.b-teal { background: #00a896; color: #fff; }
+.b-amber { background: #f4a261; color: #0b1f3a; }
+.b-navy { background: #0b1f3a; color: #fff; }
+.b-red { background: #dc2626; color: #fff; }
+.b-green { background: #16a34a; color: #fff; }
+/* KPI Strip */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kpi {
+  background: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-top: 4px solid #00a896;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+.kpi.amber { border-top-color: #f4a261; }
+.kpi.navy { border-top-color: #0b1f3a; }
+.kpi-val { font-size: 24px; font-weight: 800; color: #0b1f3a; line-height: 1.1; }
+.kpi-lbl { font-size: 11px; font-weight: 700; color: #486581; margin-top: 3px; }
+.kpi-sub { font-size: 10px; color: #007f73; font-weight: 600; margin-top: 2px; }
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 11px; }
+th {
+  background: #0b1f3a;
+  color: #ffffff;
+  text-align: left;
+  padding: 5px 8px;
+  font-weight: 700;
+  font-size: 10.5px;
+}
+td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+  line-height: 1.28;
+}
+tr:nth-child(even) td { background: #f8fafc; }
+.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+/* Lists */
+ul.tight { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+ul.tight li {
+  font-size: 11.5px;
+  line-height: 1.32;
+  padding-left: 14px;
+  position: relative;
+}
+ul.tight li::before {
+  content: "▸";
+  position: absolute;
+  left: 0;
+  color: #00a896;
+  font-weight: 800;
+}
+.card-navy ul.tight li::before { color: #f4a261; }
+/* Footer */
+.ftr {
+  height: 24px;
+  padding: 0 30px;
+  background: #f1f5f9;
+  border-top: 1px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+/* Cover Slide */
+.cover {
+  background: linear-gradient(135deg, #07162b 0%, #0b2545 58%, #0f355e 100%);
+  color: #ffffff;
+  padding: 46px 56px 36px 56px;
+  justify-content: space-between;
+}
+.pill {
+  display: inline-block;
+  background: #f4a261;
+  color: #0b1f3a;
+  font-weight: 800;
+  font-size: 11.5px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.cover-h1 {
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1.12;
+  margin-top: 18px;
+  max-width: 920px;
+}
+.cover-h1 span { color: #5ce1e6; }
+.cover-sub {
+  font-size: 17px;
+  color: #cbd5e1;
+  margin-top: 14px;
+  max-width: 820px;
+  line-height: 1.4;
+}
+.cover-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 24px;
+}
+.ckpi {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(92,225,230,0.35);
+  border-top: 4px solid #00a896;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.ckpi.amb { border-top-color: #f4a261; }
+.ckpi-v { font-size: 28px; font-weight: 800; color: #ffffff; }
+.ckpi-l { font-size: 12px; color: #5ce1e6; font-weight: 700; margin-top: 4px; }
+.ckpi-s { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+.small-note { font-size: 10px; color: #64748b; }
+
+.app-tight table { font-size: 10.5px; }
+.app-tight th, .app-tight td { padding: 3.5px 7px; }
+</style></head>
+<body class="app-tight">
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">Appendix A (Not Counted in 10-Slide Limit)</span><span class="hdr-title">Auditable Financial Model, Quarterly Cashflow &amp; Stress-Test Sensitivity</span></div>
+    <span class="hdr-tag">Calculations &amp; P&amp;L Bridge</span>
+  </div>
+  <div class="action-bar"><span>Methodology:</span> All figures reconcile strictly to Case Brief Exhibits 1–4. P&amp;L savings include a conservative <strong>80% COGS/credit-note realization haircut</strong> on gross wastage avoided.</div>
+  <div class="body">
+    <div class="row">
+      <div class="card f1">
+        <div class="ctitle">1. Wastage Recovery Math (Base vs 25% Stress Case)</div>
+        <table>
+          <thead><tr><th>Wastage Origin (Exh. 3)</th><th class="num">Share</th><th class="num">Base (Cr)</th><th class="num">Base Cut</th><th class="num">Gross Saved</th><th class="num">P&amp;L (80%)</th><th class="num">Stress Cut</th><th class="num">Stress P&amp;L</th></tr></thead>
+          <tbody>
+            <tr><td>Distributor &amp; Retailer Returns</td><td class="num">47%</td><td class="num">₹42.30</td><td class="num">35%</td><td class="num">₹14.81</td><td class="num">₹11.84</td><td class="num">22%</td><td class="num">₹7.44</td></tr>
+            <tr><td>Plant Overproduction</td><td class="num">22%</td><td class="num">₹19.80</td><td class="num">40%</td><td class="num">₹7.92</td><td class="num">₹6.34</td><td class="num">28%</td><td class="num">₹4.44</td></tr>
+            <tr><td>DC Ageing &amp; Expiry</td><td class="num">18%</td><td class="num">₹16.20</td><td class="num">45%</td><td class="num">₹7.29</td><td class="num">₹5.83</td><td class="num">30%</td><td class="num">₹3.89</td></tr>
+            <tr><td>Transit &amp; Cold-Chain Breaches</td><td class="num">13%</td><td class="num">₹11.70</td><td class="num">35%</td><td class="num">₹4.10</td><td class="num">₹3.28</td><td class="num">22%</td><td class="num">₹2.06</td></tr>
+            <tr><td><strong>Subtotal Wastage Avoided</strong></td><td class="num"><strong>100%</strong></td><td class="num"><strong>₹90.00</strong></td><td class="num"><strong>37.9%</strong></td><td class="num"><strong>₹34.11</strong></td><td class="num"><strong>₹27.29</strong></td><td class="num"><strong>24.8%</strong></td><td class="num"><strong>₹17.83</strong></td></tr>
+            <tr><td>Net Outbound Freight + SLA Penalty Savings</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">₹4.70</td><td class="num">—</td><td class="num">₹2.40</td></tr>
+            <tr><td><strong>Total Steady-State Annual P&amp;L Benefit</strong></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num"><strong>₹31.99 Cr</strong></td><td class="num">—</td><td class="num"><strong>₹20.23 Cr</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card f1">
+      <div class="ctitle">2. 30-Month Quarterly Cashflow &amp; Cumulative Payback Schedule (₹ Cr)</div>
+      <table>
+        <thead><tr><th>Quarter</th><th class="num">Scale Maturity</th><th class="num">Qtr Spend</th><th class="num">Qtr Base Benefit</th><th class="num">Cum Spend</th><th class="num">Cum Base Benefit</th><th class="num">Cum Net (Base)</th><th class="num">Cum Net (Stress)</th></tr></thead>
+        <tbody><tr><td>Q1 (M3)</td><td class='num'>8%</td><td class='num'>₹2.40</td><td class='num'>₹0.64</td><td class='num'>₹2.40</td><td class='num'>₹0.64</td><td class='num'><strong>₹-1.76</strong></td><td class='num'>₹-2.00</td></tr><tr><td>Q2 (M6)</td><td class='num'>26%</td><td class='num'>₹2.30</td><td class='num'>₹2.08</td><td class='num'>₹4.70</td><td class='num'>₹2.72</td><td class='num'><strong>₹-1.98</strong></td><td class='num'>₹-2.98</td></tr><tr><td>Q3 (M9)</td><td class='num'>48%</td><td class='num'>₹2.40</td><td class='num'>₹3.84</td><td class='num'>₹7.10</td><td class='num'>₹6.56</td><td class='num'><strong>₹-0.54</strong></td><td class='num'>₹-2.95</td></tr><tr><td>Q4 (M12)</td><td class='num'>66%</td><td class='num'>₹2.20</td><td class='num'>₹5.28</td><td class='num'>₹9.30</td><td class='num'>₹11.84</td><td class='num'><strong>₹2.54</strong></td><td class='num'>₹-1.82</td></tr><tr><td>Q5 (M15)</td><td class='num'>82%</td><td class='num'>₹1.60</td><td class='num'>₹6.56</td><td class='num'>₹10.90</td><td class='num'>₹18.39</td><td class='num'><strong>₹7.49</strong></td><td class='num'>₹0.73</td></tr><tr><td>Q6 (M18)</td><td class='num'>92%</td><td class='num'>₹1.40</td><td class='num'>₹7.36</td><td class='num'>₹12.30</td><td class='num'>₹25.75</td><td class='num'><strong>₹13.45</strong></td><td class='num'>₹3.98</td></tr><tr><td>Q7 (M21)</td><td class='num'>100%</td><td class='num'>₹1.15</td><td class='num'>₹8.00</td><td class='num'>₹13.45</td><td class='num'>₹33.75</td><td class='num'><strong>₹20.30</strong></td><td class='num'>₹7.89</td></tr><tr><td>Q8 (M24)</td><td class='num'>100%</td><td class='num'>₹1.05</td><td class='num'>₹8.00</td><td class='num'>₹14.50</td><td class='num'>₹41.74</td><td class='num'><strong>₹27.24</strong></td><td class='num'>₹11.90</td></tr><tr><td>Q9 (M27)</td><td class='num'>100%</td><td class='num'>₹1.00</td><td class='num'>₹8.00</td><td class='num'>₹15.50</td><td class='num'>₹49.74</td><td class='num'><strong>₹34.24</strong></td><td class='num'>₹15.95</td></tr><tr><td>Q10 (M30)</td><td class='num'>100%</td><td class='num'>₹1.00</td><td class='num'>₹8.00</td><td class='num'>₹16.50</td><td class='num'>₹57.74</td><td class='num'><strong>₹41.24</strong></td><td class='num'>₹20.01</td></tr></tbody>
+      </table>
+      <div class="small-note" style="margin-top:6px;">Notes: Regional rollout maturity weights reflect labeled assumption of NCR 48% rev (Q1–Q2), Jaipur 26% (Q3–Q4), Ludhiana 26% (Q5–Q6). Base Break-Even: Month 9.5; Full ₹14.50 Cr Payback: Month 13.2; Stress Break-Even: Month 14.1.</div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | UNCOUNTED APPENDIX</span><span>Financial &amp; Sensitivity Schedule</span><span>Appendix 1 / 2</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">Appendix B (Not Counted in 10-Slide Limit)</span><span class="hdr-title">Labeled Assumptions, Carbon Benchmarks &amp; Public Data Sources</span></div>
+    <span class="hdr-tag">Assumptions &amp; Citations</span>
+  </div>
+  <div class="action-bar"><span>Transparency Mandate (Section 5):</span> Every missing operational parameter is explicitly labeled below alongside public Indian &amp; international benchmark citations.</div>
+  <div class="body">
+    <div class="row f1">
+      <div class="card f1">
+        <div class="ctitle">1. Explicit Labeled Assumptions (Missing Case Parameters)</div>
+        <table>
+          <thead><tr><th>Parameter</th><th>Assumed Value</th><th>Basis / Rationale</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Regional Revenue Split</strong></td><td>NCR 48% | Jaipur 26% | Ludhiana 26%</td><td>NCR HQ + dense Q-comm/MT + 40 NCR EVs imply largest single plant hub share</td></tr>
+            <tr><td><strong>Blended Realization &amp; Tonnage</strong></td><td>₹115/kg → 100k t sold / 108k t dispatched</td><td>Weighted Indian fresh dairy/bakery/RTC realization; 7.8% waste adds ~8k t dispatched</td></tr>
+            <tr><td><strong>P&amp;L Realization Haircut</strong></td><td>80% of gross wastage value</td><td>Accounts for COGS + distributor credit-note value vs gross billing margin</td></tr>
+            <tr><td><strong>BLE Tag &amp; Scanner Unit Costs</strong></td><td>BLE ₹1,800/tag; QR rugged phones ₹15k</td><td>Indian enterprise IoT/Android hardware market benchmarks (2025–26)</td></tr>
+            <tr><td><strong>WhatsApp OCR &amp; Cloud SaaS</strong></td><td>₹0.60 cr setup + ₹0.60 cr / 24m API/cloud</td><td>~960 paper distributors × ~4 slips/wk (~200k OCR calls/yr + Azure/AWS)</td></tr>
+            <tr><td><strong>Open-Access Solar PPA</strong></td><td>Zero upfront capex; ₹0.5–1.0/kWh saving</td><td>Standard Indian Group Captive / Open-Access solar tariff structure (UP/RJ/PB)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card f1">
+        <div class="ctitle">2. Public Carbon Factors &amp; External Data Sources Cited</div>
+        <table>
+          <thead><tr><th>Source / Standard</th><th>Used For</th><th>Reference Value / Role</th></tr></thead>
+          <tbody>
+            <tr><td><strong>GLEC Framework v3 / ISO 14083</strong></td><td>Outbound road freight tCO2e/t-km MRV</td><td>Standardizes diesel LCV/MDV vs EV/CNG well-to-wheel intensity accounting</td></tr>
+            <tr><td><strong>India GHG Program (WRI / CII)</strong></td><td>Indian commercial diesel emission factor</td><td>~2.68 kg CO2e / litre diesel; LCV/MDV payload load-factor curves</td></tr>
+            <tr><td><strong>CEA India CO2 Baseline Database</strong></td><td>Plant Scope 2 grid electricity factor</td><td>~0.716–0.727 tCO2/MWh weighted national grid factor (vs ~0 for Solar PPA)</td></tr>
+            <tr><td><strong>IMD (India Meteorological Dept.)</strong></td><td>Heatwave &amp; max-temp demand/spoilage</td><td>District-level daily Tmax &amp; heatwave warnings for curd spikes &amp; EV thermal limits</td></tr>
+            <tr><td><strong>Indian Regional Festival Calendars</strong></td><td>Demand surge/dip priors</td><td>Navratri, Shravan, Holi, Diwali fasting/feasting spikes on Paneer &amp; Curd</td></tr>
+            <tr><td><strong>Blue Yonder Luminate Benchmarks</strong></td><td>Fresh-food AI ROI &amp; FVA governance</td><td>Typical 25–40% perishables waste reduction when coupled with FVA &amp; FEFO</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card-navy" style="padding:10px 16px;">
+      <div class="ctitle">3. Mathematical Formulation Summary (Counterfactual RSL-Margin-Carbon Optimizer)</div>
+      <div style="font-size:11px; line-height:1.45; color:#e2e8f0;">
+        For each DC <em>d</em>, SKU <em>s</em>, channel <em>c</em>, and batch age bucket <em>r</em> (RSL): choose dispatch quantity <em>x<sub>d,s,c,r</sub></em> and vehicle tier <em>v ∈ {EV-Dawn, LCV, Heavy-Backhaul}</em> to maximize:
+        <strong style="color:#5ce1e6;">Σ [ Margin<sub>s,c</sub> · E[Sold(x)] − CreditNoteCost · E[Expired(x,r)] − TransportCost(v) − λ · CO2e(v, load) ]</strong>
+        subject to: (1) <strong>P(FillRate<sub>MT,QC</sub> ≥ 0.97)</strong>, (2) <strong>r ≥ MinAcceptableRSL<sub>c</sub></strong>, (3) <strong>EV Thermal Cap (4–10 AM if T<sub>max</sub> &gt; 40°C)</strong>, and (4) <strong>AI-as-Acceptor band (±15% ASM escalation)</strong>.
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | UNCOUNTED APPENDIX</span><span>Assumptions, Benchmarks &amp; Mathematical Formulation</span><span>Appendix 2 / 2</span></div>
+</div>
+</body>
+</html>

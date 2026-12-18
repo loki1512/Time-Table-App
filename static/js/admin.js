@@ -723,8 +723,12 @@ async function loadGoogleOAuthStatus() {
   const pgp2Input = el('oauthPgp2Source');
   const pgp1Hint = el('oauthPgp1EnvHint');
   const pgp2Hint = el('oauthPgp2EnvHint');
-  const connectBtn = el('oauthConnectBtn');
-  const disconnectBtn = el('oauthDisconnectBtn');
+  const connectPgp1Btn = el('oauthConnectPgp1Btn');
+  const disconnectPgp1Btn = el('oauthDisconnectPgp1Btn');
+  const pgp1AccBadge = el('oauthPgp1AccountBadge');
+  const connectPgp2Btn = el('oauthConnectPgp2Btn');
+  const disconnectPgp2Btn = el('oauthDisconnectPgp2Btn');
+  const pgp2AccBadge = el('oauthPgp2AccountBadge');
   const lastSyncEl = el('lastSyncTimeText');
 
   try {
@@ -742,17 +746,53 @@ async function loadGoogleOAuthStatus() {
     if (missingBanner) {
       missingBanner.style.display = data.client_configured ? 'none' : 'block';
     }
-    if (connectBtn) {
-      connectBtn.disabled = !data.client_configured;
-      connectBtn.textContent = data.connected ? 'Reconnect Google Account' : 'Connect Institution Google';
+    if (connectPgp1Btn) {
+      connectPgp1Btn.disabled = !data.client_configured;
+      connectPgp1Btn.textContent = data.pgp1_connected ? 'Reconnect PGP1' : 'Connect PGP1 Google';
     }
-    if (disconnectBtn) {
-      disconnectBtn.style.display = data.connected ? 'inline-flex' : 'none';
+    if (disconnectPgp1Btn) {
+      disconnectPgp1Btn.style.display = data.pgp1_connected ? 'inline-flex' : 'none';
     }
+    if (pgp1AccBadge) {
+      if (data.pgp1_connected) {
+        pgp1AccBadge.className = 'oauth-status-badge connected';
+        pgp1AccBadge.textContent = data.pgp1_email;
+      } else {
+        pgp1AccBadge.className = 'oauth-status-badge disconnected';
+        pgp1AccBadge.textContent = 'Not Connected';
+      }
+    }
+
+    if (connectPgp2Btn) {
+      connectPgp2Btn.disabled = !data.client_configured;
+      connectPgp2Btn.textContent = data.pgp2_connected ? 'Reconnect PGP2' : 'Connect PGP2 Google';
+    }
+    if (disconnectPgp2Btn) {
+      disconnectPgp2Btn.style.display = data.pgp2_connected ? 'inline-flex' : 'none';
+    }
+    if (pgp2AccBadge) {
+      if (data.pgp2_connected) {
+        pgp2AccBadge.className = 'oauth-status-badge connected';
+        pgp2AccBadge.textContent = data.pgp2_email;
+      } else if (data.pgp2_using_fallback) {
+        pgp2AccBadge.className = 'oauth-status-badge connected';
+        pgp2AccBadge.textContent = `Fallback: ${data.pgp1_email}`;
+      } else {
+        pgp2AccBadge.className = 'oauth-status-badge disconnected';
+        pgp2AccBadge.textContent = 'Not Connected';
+      }
+    }
+
     if (badge) {
-      if (data.connected) {
+      if (data.pgp1_connected && data.pgp2_connected) {
         badge.className = 'oauth-status-badge connected';
-        badge.textContent = `Connected: ${data.email}`;
+        badge.textContent = 'PGP1 & PGP2 Connected';
+      } else if (data.pgp1_connected) {
+        badge.className = 'oauth-status-badge connected';
+        badge.textContent = `Connected: ${data.pgp1_email}`;
+      } else if (data.pgp2_connected) {
+        badge.className = 'oauth-status-badge connected';
+        badge.textContent = `PGP2 Connected: ${data.pgp2_email}`;
       } else {
         badge.className = 'oauth-status-badge disconnected';
         badge.textContent = data.allowed_domain ? `Not Connected (@${data.allowed_domain})` : 'Not Connected';
@@ -806,7 +846,7 @@ async function saveGoogleOAuthConfig() {
   }
 }
 
-async function connectGoogleOAuth() {
+async function connectGoogleOAuth(cohort = 'PGP1') {
   const allowed_domain = el('oauthAllowedDomain')?.value.trim() || '';
   const pgp1_sheet_source = el('oauthPgp1Source')?.value.trim() || '';
   const pgp2_sheet_source = el('oauthPgp2Source')?.value.trim() || '';
@@ -819,14 +859,14 @@ async function connectGoogleOAuth() {
     showToast(err.message, 'error');
     return;
   }
-  window.location.href = '/api/admin/google-oauth/authorize';
+  window.location.href = `/api/admin/google-oauth/authorize?cohort=${encodeURIComponent(cohort)}`;
 }
 
-async function disconnectGoogleOAuth() {
-  if (!confirm('Disconnect the institution Google account? Automatic Drive sync will stop until reconnected.')) return;
+async function disconnectGoogleOAuth(cohort = 'PGP1') {
+  if (!confirm(`Disconnect the ${cohort} Google account? Automatic Drive sync for ${cohort} will stop until reconnected (unless using fallback).`)) return;
   try {
-    await api('/api/admin/google-oauth/disconnect', { method: 'POST', body: JSON.stringify({}) });
-    showToast('Google account disconnected', 'success');
+    await api('/api/admin/google-oauth/disconnect', { method: 'POST', body: JSON.stringify({ cohort }) });
+    showToast(`${cohort} Google account disconnected`, 'success');
     await loadGoogleOAuthStatus();
   } catch (err) {
     showToast(err.message, 'error');
@@ -1198,6 +1238,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const params = new URLSearchParams(window.location.search);
   const initialView = params.get('view');
   const oauthStatus = params.get('oauth');
+  const oauthCohort = params.get('oauth_cohort');
   const oauthError = params.get('oauth_error');
 
   if (initialView && adminViews[initialView]) {
@@ -1208,7 +1249,7 @@ document.addEventListener('DOMContentLoaded', () => {
   buildColorPresets();
 
   if (oauthStatus === 'connected') {
-    showToast('Institution Google account connected!', 'success');
+    showToast(oauthCohort ? `${oauthCohort} Google account connected!` : 'Institution Google account connected!', 'success');
   } else if (oauthError) {
     showToast(oauthError, 'error');
     const result = el('googleSyncResult');

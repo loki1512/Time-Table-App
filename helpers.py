@@ -428,18 +428,6 @@ def import_excel(source, cohort='PGP1'):
     for row in ws.iter_rows(min_row=header_row_idx + 1, max_row=ws.max_row, values_only=True):
         if not row:
             continue
-        # Some workbooks include a compact reference table after the main
-        # timetable, with its own Date / Day header. Do not parse that table
-        # as another set of sessions (it has no slot columns and can create
-        # duplicate exams in the first timetable slot).
-        if (
-            row[0] is not None
-            and str(row[0]).strip().lower() == 'date'
-            and len(row) > 1
-            and row[1] is not None
-            and str(row[1]).strip().lower() == 'day'
-        ):
-            break
         if isinstance(row[0], datetime):
             current_date_val = _normalize_excel_date(row[0], prev_date=prev_date_val)
             prev_date_val = current_date_val
@@ -552,18 +540,31 @@ GOOGLE_OAUTH_SCOPES = [
 ]
 
 
-def get_google_oauth_credential():
-    """Return the singleton GoogleOAuthCredential row, or None."""
-    from models import GoogleOAuthCredential
-    return GoogleOAuthCredential.query.filter_by(provider='google').first()
+def _provider_for_cohort(cohort=None):
+    """Return the GoogleOAuthCredential provider key for a cohort."""
+    return 'google_pgp2' if (cohort or '').strip().upper() == 'PGP2' else 'google'
 
 
-def get_or_create_google_oauth_credential():
-    """Return the singleton GoogleOAuthCredential row, creating it if absent."""
+def get_google_oauth_credential(cohort=None, fallback=True):
+    """Return GoogleOAuthCredential for the given cohort (or primary 'google').
+
+    For PGP2, returns the dedicated 'google_pgp2' credential if connected;
+    otherwise falls back to the primary 'google' credential when fallback=True.
+    """
     from models import GoogleOAuthCredential
-    cred = get_google_oauth_credential()
+    provider = _provider_for_cohort(cohort)
+    cred = GoogleOAuthCredential.query.filter_by(provider=provider).first()
+    if provider == 'google_pgp2' and fallback and (not cred or not cred.is_connected):
+        return GoogleOAuthCredential.query.filter_by(provider='google').first()
+    return cred
+
+
+def get_or_create_google_oauth_credential(provider='google'):
+    """Return the GoogleOAuthCredential row for provider, creating it if absent."""
+    from models import GoogleOAuthCredential
+    cred = GoogleOAuthCredential.query.filter_by(provider=provider).first()
     if not cred:
-        cred = GoogleOAuthCredential(provider='google')
+        cred = GoogleOAuthCredential(provider=provider)
         db.session.add(cred)
         db.session.flush()
     return cred
@@ -575,10 +576,10 @@ def normalize_domain(domain_str):
 
 
 def get_effective_allowed_domain(cred=None):
-    """Return the institution domain restriction (DB overrides Config default)."""
+    """Return the institution domain restriction (primary 'google' DB overrides Config default)."""
     from config import Config
-    if cred is None:
-        cred = get_google_oauth_credential()
+    if cred is None or cred.provider != 'google':
+        cred = get_google_oauth_credential(cohort='PGP1', fallback=False)
     if cred is not None and cred.allowed_domain is not None:
         return normalize_domain(cred.allowed_domain)
     return normalize_domain(Config.GOOGLE_OAUTH_ALLOWED_DOMAIN)
@@ -698,6 +699,8 @@ def _decode_xlsx_payload(content):
     return None
 
 
+def sync_from_google_sheet(sync_url=None, cohort='PGP1'):
+    """Fetch timetable from Google Drive (via OAuth) or Apps Script Web App proxy."""
 def _record_google_sync_result(cohort, ok, message):
     """Persist last sync timestamp and per-cohort Success/Failure status."""
     from datetime import timezone
@@ -730,7 +733,7 @@ def _fetch_and_import_google_sheet(sync_url=None, cohort='PGP1'):
         return False, f"No Google Sheet source is configured for {cohort}. Set it in Admin -> Import."
 
     file_id = extract_google_sheet_id(raw_source)
-    cred = get_google_oauth_credential()
+    cred = get_google_oauth_credential(cohort=cohort, fallback=True)
 
     try:
         if file_id:
@@ -816,18 +819,9 @@ def run_scheduled_oauth_sync():
     Skips Apps Script URLs (without deleting any Apps Script config/code).
     Returns a dict: {'ran': bool, 'all_ok': bool, 'results': [(cohort, ok, msg)], 'skipped': [cohort], 'reason': str}.
     """
-    cred = get_google_oauth_credential()
-    if not cred or not cred.is_connected:
-        return {
-            'ran': False,
-            'all_ok': False,
-            'results': [],
-            'skipped': [],
-            'reason': 'Google OAuth is not connected.',
-        }
-
     results = []
     skipped = []
+    missing_auth = []
     for cohort in ('PGP1', 'PGP2'):
         src = resolve_sync_source(cohort=cohort)
         if not src:
@@ -836,15 +830,20 @@ def run_scheduled_oauth_sync():
         if not extract_google_sheet_id(src):
             skipped.append(cohort)
             continue
+        cred = get_google_oauth_credential(cohort=cohort, fallback=True)
+        if not cred or not cred.is_connected:
+            missing_auth.append(cohort)
+            continue
         ok, msg = sync_from_google_sheet(cohort=cohort)
         results.append((cohort, ok, msg))
 
     if not results:
-        reason = (
-            'Only Apps Script URLs are configured; scheduled Apps Script jobs are disabled.'
-            if skipped
-            else 'No Google Sheet OAuth sources are configured.'
-        )
+        if skipped and not missing_auth:
+            reason = 'Only Apps Script URLs are configured; scheduled Apps Script jobs are disabled.'
+        elif missing_auth:
+            reason = f'Google OAuth is not connected for: {", ".join(missing_auth)}.'
+        else:
+            reason = 'No Google Sheet OAuth sources are configured.'
         return {
             'ran': False,
             'all_ok': False,

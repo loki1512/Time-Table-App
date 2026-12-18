@@ -896,3 +896,33 @@ a.acc-link-tag:hover {
   background: rgba(255,255,255,0.05);
   color: var(--text-2);
 }
+
+.oauth-accounts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.oauth-account-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+}
+
+.oauth-account-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.oauth-account-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}

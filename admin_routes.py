@@ -21,6 +21,7 @@ from extensions import db
 from models import Course, ClassSession, TimeSlot, User, Notification, GoogleOAuthCredential
 from helpers import (
     GOOGLE_OAUTH_SCOPES,
+    _provider_for_cohort,
     get_effective_allowed_domain,
     get_google_oauth_credential,
     get_or_create_google_oauth_credential,
@@ -425,7 +426,8 @@ def admin_google_oauth_status():
         return err
 
     try:
-        cred = get_google_oauth_credential()
+        cred = get_google_oauth_credential(cohort='PGP1', fallback=False)
+        cred_pgp2 = get_google_oauth_credential(cohort='PGP2', fallback=False)
         status_data = cred.to_status_dict() if cred else {
             'connected': False,
             'email': '',
@@ -445,7 +447,17 @@ def admin_google_oauth_status():
     except Exception as exc:
         return jsonify({'error': f'Database schema error for Google OAuth: {exc}'}), 500
 
+    pgp1_connected = bool(cred and cred.is_connected)
+    pgp2_connected = bool(cred_pgp2 and cred_pgp2.is_connected)
     status_data.update({
+        'connected': pgp1_connected or pgp2_connected,
+        'pgp1_connected': pgp1_connected,
+        'pgp1_email': cred.email if pgp1_connected else '',
+        'pgp1_hosted_domain': cred.hosted_domain if pgp1_connected else '',
+        'pgp2_connected': pgp2_connected,
+        'pgp2_email': cred_pgp2.email if pgp2_connected else '',
+        'pgp2_hosted_domain': cred_pgp2.hosted_domain if pgp2_connected else '',
+        'pgp2_using_fallback': bool((not pgp2_connected) and pgp1_connected),
         'client_configured': bool(Config.GOOGLE_OAUTH_CLIENT_ID and Config.GOOGLE_OAUTH_CLIENT_SECRET),
         'allowed_domain': allowed_domain,
         'default_allowed_domain': normalize_domain(Config.GOOGLE_OAUTH_ALLOWED_DOMAIN),
@@ -465,18 +477,21 @@ def admin_google_oauth_config():
         return err
 
     data = request.get_json(silent=True) or {}
-    cred = get_or_create_google_oauth_credential()
+    cred = get_or_create_google_oauth_credential(provider='google')
+    cred_pgp2 = get_google_oauth_credential(cohort='PGP2', fallback=False)
 
     if 'allowed_domain' in data:
         new_domain = normalize_domain(data.get('allowed_domain'))
-        if cred.is_connected and new_domain:
-            email_lower = (cred.email or '').lower()
-            hd_lower = (cred.hosted_domain or '').lower()
-            if not email_lower.endswith(f'@{new_domain}') or (hd_lower and hd_lower != new_domain):
-                db.session.rollback()
-                return jsonify({
-                    'error': f'Connected account ({cred.email}) does not match @{new_domain}. Disconnect it before changing the domain.'
-                }), 400
+        if new_domain:
+            for active_cred in (cred, cred_pgp2):
+                if active_cred and active_cred.is_connected:
+                    email_lower = (active_cred.email or '').lower()
+                    hd_lower = (active_cred.hosted_domain or '').lower()
+                    if not email_lower.endswith(f'@{new_domain}') or (hd_lower and hd_lower != new_domain):
+                        db.session.rollback()
+                        return jsonify({
+                            'error': f'Connected account ({active_cred.email}) does not match @{new_domain}. Disconnect it before changing the domain.'
+                        }), 400
         cred.allowed_domain = new_domain
 
     if 'pgp1_sheet_source' in data:
@@ -492,7 +507,7 @@ def admin_google_oauth_config():
 @admin_bp.route('/api/admin/google-oauth/authorize', methods=['GET'])
 @login_required
 def admin_google_oauth_authorize():
-    """Initiate Google OAuth 2.0 authorization code flow for institution-only sync."""
+    """Initiate Google OAuth 2.0 authorization code flow for PGP1 or PGP2."""
     from config import Config
     if not current_user.is_admin:
         flash('Admin access required', 'error')
@@ -503,11 +518,16 @@ def admin_google_oauth_authorize():
             oauth_error='GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET must be set on the server first.'
         )
 
-    cred = get_google_oauth_credential()
+    target_cohort = (request.args.get('cohort') or 'PGP1').strip().upper()
+    if target_cohort not in ('PGP1', 'PGP2'):
+        target_cohort = 'PGP1'
+
+    cred = get_google_oauth_credential(cohort='PGP1', fallback=False)
     allowed_domain = get_effective_allowed_domain(cred)
 
     state = secrets.token_urlsafe(32)
     session['google_oauth_state'] = state
+    session['google_oauth_cohort'] = target_cohort
 
     params = {
         'client_id': Config.GOOGLE_OAUTH_CLIENT_ID,
@@ -533,6 +553,10 @@ def admin_google_oauth_callback():
     if not current_user.is_admin:
         flash('Admin access required', 'error')
         return redirect(url_for('main.index'))
+
+    target_cohort = (session.pop('google_oauth_cohort', 'PGP1') or 'PGP1').strip().upper()
+    if target_cohort not in ('PGP1', 'PGP2'):
+        target_cohort = 'PGP1'
 
     oauth_error = request.args.get('error')
     if oauth_error:
@@ -593,16 +617,16 @@ def admin_google_oauth_callback():
     if not email or not verified_email:
         return _admin_import_redirect(oauth_error='A verified Google email address is required.')
 
-    cred = get_or_create_google_oauth_credential()
-    allowed_domain = get_effective_allowed_domain(cred)
+    allowed_domain = get_effective_allowed_domain()
     if allowed_domain:
         email_domain = email.lower().rsplit('@', 1)[-1] if '@' in email else ''
         if email_domain != allowed_domain or (hosted_domain and hosted_domain != allowed_domain):
-            db.session.rollback()
             return _admin_import_redirect(
                 oauth_error=f'Access restricted: "{email}" is not in institution domain @{allowed_domain}.'
             )
 
+    provider = _provider_for_cohort(target_cohort)
+    cred = get_or_create_google_oauth_credential(provider=provider)
     if not refresh_token and not cred.refresh_token:
         db.session.rollback()
         return _admin_import_redirect(
@@ -622,18 +646,23 @@ def admin_google_oauth_callback():
     cred.updated_at = now_utc
     db.session.commit()
 
-    return _admin_import_redirect(oauth='connected')
+    return _admin_import_redirect(oauth='connected', oauth_cohort=target_cohort)
 
 
 @admin_bp.route('/api/admin/google-oauth/disconnect', methods=['POST'])
 @login_required
 def admin_google_oauth_disconnect():
-    """Disconnect Google OAuth tokens while keeping saved sheet sources."""
+    """Disconnect Google OAuth tokens for PGP1 or PGP2 while keeping saved sheet sources."""
     err = _require_admin()
     if err:
         return err
 
-    cred = get_google_oauth_credential()
+    data = request.get_json(silent=True) or {}
+    target_cohort = (data.get('cohort') or 'PGP1').strip().upper()
+    if target_cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Invalid cohort. Must be PGP1 or PGP2.'}), 400
+
+    cred = get_google_oauth_credential(cohort=target_cohort, fallback=False)
     if cred:
         token_to_revoke = cred.refresh_token or cred.access_token
         if token_to_revoke:
@@ -657,7 +686,7 @@ def admin_google_oauth_disconnect():
         cred.updated_at = datetime.now(timezone.utc)
         db.session.commit()
 
-    return jsonify({'success': True, 'message': 'Google account disconnected.'})
+    return jsonify({'success': True, 'message': f'{target_cohort} Google account disconnected.'})
 
 
 @admin_bp.route('/api/admin/notification-subscribers-count', methods=['GET'])

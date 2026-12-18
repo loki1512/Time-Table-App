@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Harvest Hearth Foods — Chain Reaction Round 2</title><style>
+@page {
+  size: 1280px 720px;
+  margin: 0;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+body {
+  font-family: 'Segoe UI', Inter, Arial, sans-serif;
+  background: #e5e9f0;
+  color: #102a43;
+}
+.slide {
+  width: 1280px;
+  height: 720px;
+  background: #f8fafc;
+  position: relative;
+  overflow: hidden;
+  page-break-after: always;
+  break-after: page;
+  display: flex;
+  flex-direction: column;
+}
+.slide:last-child {
+  page-break-after: auto;
+  break-after: auto;
+}
+/* Header Bar */
+.hdr {
+  height: 62px;
+  background: #0b1f3a;
+  color: #ffffff;
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 4px solid #00a896;
+  flex-shrink: 0;
+}
+.hdr-left {
+  display: flex;
+  flex-direction: column;
+}
+.hdr-kicker {
+  font-size: 10px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #5ce1e6;
+  font-weight: 700;
+}
+.hdr-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.hdr-tag {
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(92,225,230,0.4);
+  color: #e2e8f0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+/* Action Title Strip */
+.action-bar {
+  background: #eef4f8;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 8px 32px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #0f2942;
+  flex-shrink: 0;
+}
+.action-bar span { color: #007f73; font-weight: 700; }
+/* Body Grid */
+.body {
+  flex: 1;
+  padding: 16px 30px 14px 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+.row { display: flex; gap: 14px; }
+.col { display: flex; flex-direction: column; gap: 10px; }
+.f1 { flex: 1; }
+.f12 { flex: 1.2; }
+.f13 { flex: 1.3; }
+.f15 { flex: 1.5; }
+.f2 { flex: 2; }
+/* Cards */
+.card {
+  background: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 8px;
+  padding: 12px 14px;
+  box-shadow: 0 1px 3px rgba(15,41,66,0.05);
+}
+.card-navy {
+  background: #0b1f3a;
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.card-teal {
+  background: #e6f7f5;
+  border: 1.5px solid #00a896;
+  border-radius: 8px;
+  padding: 11px 14px;
+}
+.card-amber {
+  background: #fff7ed;
+  border: 1.5px solid #f4a261;
+  border-radius: 8px;
+  padding: 11px 14px;
+}
+.card-red {
+  background: #fef2f2;
+  border: 1.5px solid #ef4444;
+  border-radius: 8px;
+  padding: 11px 14px;
+}
+.ctitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #0b1f3a;
+  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.card-navy .ctitle { color: #5ce1e6; }
+.badge {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.b-teal { background: #00a896; color: #fff; }
+.b-amber { background: #f4a261; color: #0b1f3a; }
+.b-navy { background: #0b1f3a; color: #fff; }
+.b-red { background: #dc2626; color: #fff; }
+.b-green { background: #16a34a; color: #fff; }
+/* KPI Strip */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kpi {
+  background: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-top: 4px solid #00a896;
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+.kpi.amber { border-top-color: #f4a261; }
+.kpi.navy { border-top-color: #0b1f3a; }
+.kpi-val { font-size: 24px; font-weight: 800; color: #0b1f3a; line-height: 1.1; }
+.kpi-lbl { font-size: 11px; font-weight: 700; color: #486581; margin-top: 3px; }
+.kpi-sub { font-size: 10px; color: #007f73; font-weight: 600; margin-top: 2px; }
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 11px; }
+th {
+  background: #0b1f3a;
+  color: #ffffff;
+  text-align: left;
+  padding: 5px 8px;
+  font-weight: 700;
+  font-size: 10.5px;
+}
+td {
+  padding: 5px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: top;
+  line-height: 1.28;
+}
+tr:nth-child(even) td { background: #f8fafc; }
+.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+/* Lists */
+ul.tight { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+ul.tight li {
+  font-size: 11.5px;
+  line-height: 1.32;
+  padding-left: 14px;
+  position: relative;
+}
+ul.tight li::before {
+  content: "▸";
+  position: absolute;
+  left: 0;
+  color: #00a896;
+  font-weight: 800;
+}
+.card-navy ul.tight li::before { color: #f4a261; }
+/* Footer */
+.ftr {
+  height: 24px;
+  padding: 0 30px;
+  background: #f1f5f9;
+  border-top: 1px solid #cbd5e1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: #64748b;
+  flex-shrink: 0;
+}
+/* Cover Slide */
+.cover {
+  background: linear-gradient(135deg, #07162b 0%, #0b2545 58%, #0f355e 100%);
+  color: #ffffff;
+  padding: 46px 56px 36px 56px;
+  justify-content: space-between;
+}
+.pill {
+  display: inline-block;
+  background: #f4a261;
+  color: #0b1f3a;
+  font-weight: 800;
+  font-size: 11.5px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.cover-h1 {
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 1.12;
+  margin-top: 18px;
+  max-width: 920px;
+}
+.cover-h1 span { color: #5ce1e6; }
+.cover-sub {
+  font-size: 17px;
+  color: #cbd5e1;
+  margin-top: 14px;
+  max-width: 820px;
+  line-height: 1.4;
+}
+.cover-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 24px;
+}
+.ckpi {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(92,225,230,0.35);
+  border-top: 4px solid #00a896;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.ckpi.amb { border-top-color: #f4a261; }
+.ckpi-v { font-size: 28px; font-weight: 800; color: #ffffff; }
+.ckpi-l { font-size: 12px; color: #5ce1e6; font-weight: 700; margin-top: 4px; }
+.ckpi-s { font-size: 11px; color: #cbd5e1; margin-top: 3px; }
+.small-note { font-size: 10px; color: #64748b; }
+</style></head>
+<body>
+<div class="slide cover">
+  <div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="pill">CHAIN REACTION 2026 | ROUND 2 | BLUE YONDER PANEL</span>
+      <span style="font-size:12px; color:#94a3b8; font-weight:600;">Harvest Hearth Foods | Confidential Advisory Brief</span>
+    </div>
+    <div class="cover-h1">Fresh-Chain Co-Pilot:<br/><span>Cutting ₹34.1 Cr Wastage &amp; 16.2% Carbon Intensity</span> Without Losing the Shelf</div>
+    <div class="cover-sub">A shelf-life-coupled Demand, Inventory &amp; Bimodal Logistics AI engine—paired with human-in-the-loop governance and incentive redesign—for Harvest Hearth Foods (NCR-first scale-up).</div>
+  </div>
+  <div>
+    <div style="display:flex; gap:12px; margin-bottom:10px;">
+      <span style="background:rgba(0,168,150,0.2); border:1px solid #00a896; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:700; color:#5ce1e6;">PRIMARY TRACK: #1 Intelligent Demand &amp; Inventory Management</span>
+      <span style="background:rgba(244,162,97,0.2); border:1px solid #f4a261; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:700; color:#fbd38d;">SUPPORTING TRACK: #2 Low-Carbon Logistics &amp; Transportation</span>
+    </div>
+    <div class="cover-kpis">
+      <div class="ckpi"><div class="ckpi-v">₹14.5 Cr</div><div class="ckpi-l">24-Month Total Spend</div><div class="ckpi-s">₹3.5 Cr buffer below ₹18 Cr cap</div></div>
+      <div class="ckpi amb"><div class="ckpi-v">13.2 Mos</div><div class="ckpi-l">Full Capital Payback</div><div class="ckpi-s">Break-even M9.5 (≤30m guardrail)</div></div>
+      <div class="ckpi"><div class="ckpi-v">−16.2%</div><div class="ckpi-l">tCO2e / Tonne Dispatched</div><div class="ckpi-s">1.019 → 0.854 t/t (beats 15% loan trigger)</div></div>
+      <div class="ckpi amb"><div class="ckpi-v">≥97.2%</div><div class="ckpi-l">MT &amp; Q-Comm Fill Rate</div><div class="ckpi-s">Protected via hard SLA constraint</div></div>
+    </div>
+    <div style="margin-top:22px; display:flex; justify-content:space-between; font-size:11px; color:#94a3b8; border-top:1px solid rgba(255,255,255,0.15); padding-top:10px;">
+      <span>Scope: 3 Plants (Ghaziabad, Jaipur, Ludhiana) | 9 DCs | 2,400 Distributors | 140k Retail Outlets</span>
+      <span>Scenario A: Balanced Joint Engine + Plant Green-Ops | Dec 2026</span>
+    </div>
+  </div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">01 | Strategic Prioritisation &amp; Scope Discipline</span><span class="hdr-title">Attacking 87% of Wastage &amp; 56% of Emissions—With Explicit Trade-Offs</span></div>
+    <span class="hdr-tag">Objective 1 • 20% Rubric</span>
+  </div>
+  <div class="action-bar"><span>Advisor Thesis:</span> Coupling Track 1 (Demand &amp; Inventory) with Track 2 (Low-Carbon Logistics) directly rescues both failed pilots, closes the ₹22.15 Cr credit-note blind spot, and avoids diffusing ₹18 Cr across low-ROI initiatives.</div>
+  <div class="body">
+    <div class="row f1">
+      <div class="col f13">
+        <div class="card-teal">
+          <div class="ctitle">Why This Primary + Supporting Pair Wins <span class="badge b-teal">Chosen Focus</span></div>
+          <ul class="tight">
+            <li><strong>Primary — #1 Intelligent Demand &amp; Inventory Management:</strong> Targets <strong>87% of ₹90 cr wastage (₹78.3 cr)</strong> across Returns (47%), Plant Overproduction (22%), and DC Ageing (18%).</li>
+            <li><strong>Supporting — #2 Low-Carbon Logistics &amp; Transportation:</strong> Targets <strong>56.4% of 110k tCO2e/yr (62k t outbound)</strong>, <strong>34% empty return trips</strong>, and <strong>13% transit/cold-chain loss (₹11.7 cr)</strong>.</li>
+            <li><strong>Why Together:</strong> Cutting production alone shrinks dispatched tonnes too—leaving <code>tCO2e/t</code> flat. Outbound bimodal consolidation + backhauls + plant chiller/solar PPA guarantees <strong>−16.2% intensity</strong>.</li>
+          </ul>
+        </div>
+        <div class="card-amber">
+          <div class="ctitle">Reconciling Finance (7.8%) vs Ops (5.9%) Wastage <span class="badge b-amber">Data Trap Solved</span></div>
+          <div style="display:flex; gap:12px; align-items:center;">
+            <div style="flex:1; font-size:11.2px; line-height:1.35;">
+              <strong>Finance 7.8% (₹90.0 cr)</strong> is true P&amp;L loss (physical scrap + credit notes). <strong>Ops 5.9% (₹67.85 cr)</strong> misses <strong>~1.9% (₹22.15 cr)</strong> of market returns settled weeks later via credit notes.<br/>
+              <strong>Decision:</strong> Anchor CFO payback on <strong>7.8% (₹90 cr)</strong>; track Ops 5.9% for physical flow; unify via real-time digital credit-note capture.
+            </div>
+            <div style="width:170px; background:#fff; border:1px solid #f4a261; border-radius:6px; padding:8px; text-align:center;">
+              <div style="font-size:19px; font-weight:800; color:#c2410c;">₹22.15 Cr</div>
+              <div style="font-size:10px; font-weight:700; color:#486581;">Hidden Credit-Note Lag</div>
+              <div style="font-size:9.5px; color:#64748b;">Unseen by Jaipur AI pilot</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col f12">
+        <div class="card f1" style="border-top:4px solid #dc2626;">
+          <div class="ctitle">What We Deliberately Will NOT Do (&amp; Why) <span class="badge b-red">Excluded</span></div>
+          <table>
+            <thead><tr><th>Deliberate Exclusion</th><th>Track</th><th>Advisor Rationale (₹18 Cr / 24m)</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Upstream 28k-Farmer / 410-VCC Sourcing AI</strong></td><td>Track 4</td><td>Raw-milk supply isn't the expiry bottleneck; rural digitization would consume &gt;₹10 cr with slow P&amp;L payback.</td></tr>
+              <tr><td><strong>Multilayer Plastic Packaging / EPR Redesign</strong></td><td>Track 3</td><td>Material R&amp;D &amp; shelf-life validation take &gt;24–36 months; zero impact before Jan Board or 30m payback.</td></tr>
+              <tr><td><strong>Full Distributor DMS / ERP Rip-and-Replace</strong></td><td>IT Heavy</td><td>Forcing software on 40% paper distributors triggers switching; use zero-friction WhatsApp OCR instead.</td></tr>
+              <tr><td><strong>3PL Fleet Insourcing or Mass EV Buying</strong></td><td>Capex</td><td>Buying reefers busts ₹18 cr immediately; 40 NCR EVs are summer-untested—use pre-dawn loops + 3PL sharing.</td></tr>
+              <tr><td><strong>Standalone ESG Dashboard / Carbon Offsets</strong></td><td>Track 6</td><td>Offsets violate operational <code>tCO2e/t</code> loan rules; reporting sits inside the live operational co-pilot.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 2 / 10</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">02 | Problem Diagnosis &amp; Data Gaps</span><span class="hdr-title">Why ₹90 Cr Bleeds &amp; Why Two Earlier AI Pilots Failed</span></div>
+    <span class="hdr-tag">Problem Structuring • 20% Rubric</span>
+  </div>
+  <div class="action-bar"><span>Core Insight:</span> Past pilots failed not from weak math, but from misaligned incentives (60% overrides, per-trip pay), missing credit-note/RSL data, and treating all shelf lives alike.</div>
+  <div class="body">
+    <div class="card" style="padding:10px 14px;">
+      <svg viewBox="0 0 600 225" width="100%" height="215" xmlns="http://www.w3.org/2000/svg"><text x="5" y="14" font-size="11.5" font-weight="700" fill="#0b1f3a">Wastage by Category (₹ Cr &amp; % Rev)</text><text x="5" y="44" font-size="10.5" font-weight="600" fill="#334e68">Curd & Buttermilk (5-10d)</text><rect x="5" y="50" width="182.0" height="15" rx="3" fill="#00a896"/><text x="192.0" y="61" font-size="10.5" font-weight="700" fill="#0b1f3a">₹28 cr (6.5%)</text><text x="5" y="89" font-size="10.5" font-weight="600" fill="#334e68">Paneer & Cheese (15-30d)</text><rect x="5" y="95" width="143.0" height="15" rx="3" fill="#0b1f3a"/><text x="153.0" y="106" font-size="10.5" font-weight="700" fill="#0b1f3a">₹22 cr (8.0%)</text><text x="5" y="134" font-size="10.5" font-weight="600" fill="#334e68">Bakery (5-7d)</text><rect x="5" y="140" width="130.0" height="15" rx="3" fill="#0284c7"/><text x="140.0" y="151" font-size="10.5" font-weight="700" fill="#0b1f3a">₹20 cr (7.9%)</text><text x="5" y="179" font-size="10.5" font-weight="600" fill="#334e68">Ready-to-Cook (15-45d)</text><rect x="5" y="185" width="123.5" height="15" rx="3" fill="#f4a261"/><text x="133.5" y="196" font-size="10.5" font-weight="700" fill="#0b1f3a">₹19 cr (10.5%)</text><line x1="305" y1="5" x2="305" y2="215" stroke="#cbd5e1" stroke-width="1"/><text x="318" y="14" font-size="11.5" font-weight="700" fill="#0b1f3a">Origin of ₹90 Cr Wastage</text><text x="318" y="44" font-size="10.5" font-weight="600" fill="#334e68">Distributor & Retailer Returns</text><rect x="318" y="50" width="178.6" height="15" rx="3" fill="#dc2626"/><text x="503.6" y="61" font-size="10.5" font-weight="700" fill="#0b1f3a">47% (₹42.3cr)</text><text x="318" y="89" font-size="10.5" font-weight="600" fill="#334e68">Plant Overproduction</text><rect x="318" y="95" width="83.6" height="15" rx="3" fill="#f4a261"/><text x="408.6" y="106" font-size="10.5" font-weight="700" fill="#0b1f3a">22% (₹19.8cr)</text><text x="318" y="134" font-size="10.5" font-weight="600" fill="#334e68">DC Ageing & Expiry</text><rect x="318" y="140" width="68.4" height="15" rx="3" fill="#00a896"/><text x="393.4" y="151" font-size="10.5" font-weight="700" fill="#0b1f3a">18% (₹16.2cr)</text><text x="318" y="179" font-size="10.5" font-weight="600" fill="#334e68">Transit & Cold-Chain</text><rect x="318" y="185" width="49.4" height="15" rx="3" fill="#0b1f3a"/><text x="374.4" y="196" font-size="10.5" font-weight="700" fill="#0b1f3a">13% (₹11.7cr)</text><rect x="318" y="206" width="275" height="17" rx="3" fill="#fef3c7"/><text x="324" y="218" font-size="9.5" font-weight="700" fill="#92400e">87% (₹78.3 cr) = Track 1 + 13% (₹11.7 cr) = Track 2</text></svg>
+    </div>
+    <div class="row f1">
+      <div class="card f1">
+        <div class="ctitle">Autopsy of Two Failed AI Pilots <span class="badge b-amber">Root Causes</span></div>
+        <table>
+          <thead><tr><th>Failed Pilot</th><th>Observed Failure</th><th>True Structural Cause</th><th>Our Fix</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Jaipur Demand</strong><br/>(6 mos)</td><td>Error 38%→29%, but <strong>60% overrides</strong>; waste flat</td><td>Black-box point forecast; asymmetric blame for stock-outs; Ops blind to ₹22.15 cr credit-note lag</td><td>Glass-box drivers, ±15% band, FVA tracking &amp; Net Realized KPI</td></tr>
+            <tr><td><strong>Ghaziabad Route</strong><br/>(4 mos)</td><td><strong>−6% km</strong>, but fleet resisted; 2 distributors threatened exit</td><td>Paid per trip (not km); shorter km didn't pay more; rigid routing ignored GT relationships</td><td>Trip-floor + load/backhaul profit-share + AI-Acceptor rule</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card f1">
+        <div class="ctitle">Closing the 5 Case Data Gaps Leanly <span class="badge b-navy">No ERP Needed</span></div>
+        <table>
+          <thead><tr><th>Data Gap in Brief</th><th>Lean Capture &amp; Modeling Fix</th></tr></thead>
+          <tbody>
+            <tr><td><strong>18% retail POS; 40% paper dist.</strong></td><td>Hierarchical Bayesian pooling from 18% digital + WhatsApp photo OCR</td></tr>
+            <tr><td><strong>No DC batch ageing / expiry</strong></td><td>Assume plant mfg date exists; QR/mobile Gate-In/Out scan at 9 DCs</td></tr>
+            <tr><td><strong>Weather, festival, promos</strong></td><td>IMD temp/heatwave API + regional fasting/festival + MT/QC promo feed</td></tr>
+            <tr><td><strong>Loggers on 220/1,100 trucks</strong></td><td>450 reusable BLE tags on high-risk lanes + ML Thermal-Decay Twin</td></tr>
+            <tr><td><strong>Emission &amp; vendor benchmarks</strong></td><td>GLEC/ISO-14083 + CEA India grid factors + local SaaS/BLE quotes (App.)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 3 / 10</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">03 | AI Solution Architecture</span><span class="hdr-title">Shelf-Life-Coupled Joint Engine: Demand × Batch RSL × Carbon</span></div>
+    <span class="hdr-tag">AI &amp; Innovation • 30% Rubric</span>
+  </div>
+  <div class="action-bar"><span>Why AI Beats Simple Rules:</span> Sparse 40%-paper demand, nonlinear heatwave×festival spikes, and joint batch-age-to-channel-to-fleet allocation exceed static min-max or FIFO rules.</div>
+  <div class="body">
+    <div class="card" style="padding:10px 14px;">
+      <div class="ctitle">End-to-End Decision Architecture (What AI Decides vs Where Humans Stay in Control) <span class="badge b-teal">Counterfactual Co-Optimization</span></div>
+      <svg viewBox="0 0 1180 148" width="100%" height="142" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="10" width="215" height="126" rx="7" fill="#f1f5f9" stroke="#94a3b8"/>
+        <text x="14" y="29" font-size="11" font-weight="800" fill="#0b1f3a">1. SPARSE DATA FUSION</text>
+        <text x="14" y="47" font-size="9.8" fill="#334e68">• 18% Retail POS + 60% Digital Dist.</text>
+        <text x="14" y="63" font-size="9.8" fill="#334e68">• WhatsApp OCR (40% paper slips)</text>
+        <text x="14" y="79" font-size="9.8" fill="#334e68">• IMD Heatwave + Festival + Promos</text>
+        <text x="14" y="95" font-size="9.8" fill="#334e68">• QR DC Gate-In (Batch RSL)</text>
+        <text x="14" y="111" font-size="9.8" fill="#334e68">• 220 Loggers + 450 BLE + e-POD</text>
+        <text x="14" y="127" font-size="9.5" font-weight="700" fill="#007f73">→ Unified Net Sell-Through Ledger</text>
+
+        <polygon points="225,65 241,73 225,81" fill="#00a896"/>
+        <rect x="246" y="10" width="235" height="126" rx="7" fill="#e6f7f5" stroke="#00a896" stroke-width="1.5"/>
+        <text x="256" y="29" font-size="11" font-weight="800" fill="#0b1f3a">2. PROBABILISTIC DEMAND</text>
+        <text x="256" y="47" font-size="9.8" fill="#102a43">• Hierarchical Bayesian Transfer</text>
+        <text x="256" y="63" font-size="9.8" fill="#102a43">  Pools priors from 18% digital to</text>
+        <text x="256" y="77" font-size="9.8" fill="#102a43">  40% paper clusters by pin-code</text>
+        <text x="256" y="94" font-size="9.8" fill="#102a43">• Quantile Output (P10 / P50 / P90)</text>
+        <text x="256" y="110" font-size="9.8" fill="#102a43">• Predicts Net Demand + Return Risk</text>
+        <text x="256" y="127" font-size="9.5" font-weight="700" fill="#007f73">→ Error 38% → ~21% (with credit data)</text>
+
+        <polygon points="487,65 503,73 487,81" fill="#00a896"/>
+        <rect x="508" y="10" width="275" height="126" rx="7" fill="#0b1f3a"/>
+        <text x="518" y="29" font-size="11" font-weight="800" fill="#5ce1e6">3. JOINT RSL-MARGIN-CARBON ENGINE</text>
+        <text x="518" y="48" font-size="9.8" fill="#ffffff">AI jointly decides Qty × Batch RSL × Fleet:</text>
+        <text x="518" y="65" font-size="9.8" fill="#e2e8f0">Max [Net Margin − Credit-Note Risk − CO2]</text>
+        <text x="518" y="81" font-size="9.8" fill="#fbd38d">Subject to: P(Fill Rate) ≥ 97% (MT &amp; QC)</text>
+        <text x="518" y="98" font-size="9.8" fill="#e2e8f0">• Short-RSL → Daily Q-Comm / HoReCa</text>
+        <text x="518" y="114" font-size="9.8" fill="#e2e8f0">• Fresh-RSL → Slow GT Kiranas / MT</text>
+        <text x="518" y="129" font-size="9.5" font-weight="700" fill="#5ce1e6">→ Bimodal EV vs Heavy Backhaul Dispatch</text>
+
+        <polygon points="789,65 805,73 789,81" fill="#f4a261"/>
+        <rect x="810" y="10" width="365" height="126" rx="7" fill="#fff7ed" stroke="#f4a261" stroke-width="1.5"/>
+        <text x="820" y="29" font-size="11" font-weight="800" fill="#9a3412">4. HUMAN-IN-THE-LOOP GUARDRAILS</text>
+        <text x="820" y="48" font-size="9.8" fill="#102a43"><tspan font-weight="700">• Planners:</tspan> ±15% auto-band; outside ±15% needs</text>
+        <text x="820" y="62" font-size="9.8" fill="#102a43">  1-click reason tag; weekly FVA scorecard</text>
+        <text x="820" y="79" font-size="9.8" fill="#102a43"><tspan font-weight="700">• Distributors:</tspan> AI = Acceptor only (never auto-</text>
+        <text x="820" y="93" font-size="9.8" fill="#102a43">  rejects); ASM validates spikes; 3-strike abuse rule</text>
+        <text x="820" y="110" font-size="9.8" fill="#102a43"><tspan font-weight="700">• Dispatchers:</tspan> Approve load/EV exceptions in</text>
+        <text x="820" y="124" font-size="9.8" fill="#102a43">  summer heatwaves (&gt;42°C) via Thermal Twin</text>
+      </svg>
+    </div>
+    <div class="row f1">
+      <div class="card f12">
+        <div class="ctitle">Glass-Box Planner Co-Pilot (Prototype Preview) <span class="badge b-navy" style="white-space:nowrap;">Anti-Black-Box UX</span></div>
+        <div style="background:#0f172a; color:#f8fafc; border-radius:6px; padding:10px 12px; font-size:10.8px;">
+          <div style="display:flex; justify-content:space-between; border-bottom:1px solid #334155; padding-bottom:6px; margin-bottom:7px;">
+            <span><strong>SKU:</strong> Fresh Paneer 200g | <strong>DC:</strong> NCR-South | <strong>RSL Mix:</strong> 14d &amp; 22d</span>
+            <span style="color:#5ce1e6; font-weight:700;">REC: 1,420 kg (Band: 1,210–1,630)</span>
+          </div>
+          <div style="display:flex; gap:10px; margin-bottom:7px;">
+            <div style="flex:1; background:#1e293b; padding:6px 8px; border-radius:4px;">
+              <div style="color:#94a3b8; font-size:9.5px;">DRIVER DECOMPOSITION</div>
+              <div>Base Trend: <strong>1,280 kg</strong> | Navratri/Promo: <strong style="color:#4ade80;">+260 kg</strong> | Return-Risk Haircut: <strong style="color:#fbbf24;">−120 kg</strong></div>
+            </div>
+            <div style="width:175px; background:#1e293b; padding:6px 8px; border-radius:4px;">
+              <div style="color:#94a3b8; font-size:9.5px;">RUPEE RISK TRADE-OFF</div>
+              <div>Stockout Risk: <strong style="color:#f87171;">₹18.4k</strong> vs Expiry: <strong style="color:#4ade80;">₹4.2k</strong></div>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:10px; color:#cbd5e1;">
+            <span><strong>Channel Split:</strong> 600 kg (14d RSL) → Q-Comm | 820 kg (22d RSL) → GT/MT</span>
+            <span style="background:#00a896; color:#fff; padding:2px 8px; border-radius:4px; font-weight:700;">[Accept] [Override ±15% + Tag]</span>
+          </div>
+        </div>
+      </div>
+      <div class="card f1">
+        <div class="ctitle">Why Simple Rules Fail vs AI <span class="badge b-teal">Justified Complexity</span></div>
+        <ul class="tight">
+          <li><strong>Rule Limits:</strong> Static moving averages fail when 40% distributors report on paper and 1.9% returns lag by weeks.</li>
+          <li><strong>RSL Arbitrage:</strong> Human planners cannot manually match 100s of batch expiry dates across 4 channels × 9 DCs daily.</li>
+          <li><strong>Thermal Coupling:</strong> Weather forecasts shift <em>both</em> buttermilk demand spikes (+25%) and cold-chain spoilage risk simultaneously.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 4 / 10</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">04 | Supporting Track Innovation: Low-Carbon Logistics</span><span class="hdr-title">Bimodal Shelf-Life Fleet, Pre-Dawn EVs &amp; 34%→16% Backhaul Matching</span></div>
+    <span class="hdr-tag">AI &amp; Logistics • 30% Rubric</span>
+  </div>
+  <div class="action-bar"><span>Key Differentiator:</span> Instead of one-size-fits-all routing (which failed in Ghaziabad), fleet cadence &amp; vehicle size match product shelf life—slashing trips/tonne and shielding EVs from summer heat.</div>
+  <div class="body">
+    <div class="row f1">
+      <div class="card-teal f1">
+        <div class="ctitle">Tier 1 Fleet: Ultra-Fresh Fast-Flow (5–10 Days) <span class="badge b-teal">Curd • Buttermilk • Bakery</span></div>
+        <ul class="tight">
+          <li><strong>Cadence:</strong> Daily / high-frequency small-lot milk-runs (matches Q-comm 3x growth &amp; stops kiranas hoarding stock).</li>
+          <li><strong>Vehicle Match:</strong> Lean LCVs + <strong>40 NCR Electric Vans</strong> on dense urban loops (&lt;60 km/loop).</li>
+          <li><strong>Summer Heat Fix:</strong> Lock EVs to <strong>Pre-Dawn / Early-AM Windows (4:00–10:00 AM)</strong>—avoids &gt;42°C afternoon battery &amp; chiller drain!</li>
+          <li><strong>Impact:</strong> Cuts GT returns on 5–10d SKUs while maximizing EV uptime with zero new EV capex.</li>
+        </ul>
+      </div>
+      <div class="card f1" style="border:1.5px solid #0b1f3a;">
+        <div class="ctitle">Tier 2 Fleet: Consolidated Heavy &amp; Backhaul (15–45 Days) <span class="badge b-navy">Paneer • Cheese • RTC</span></div>
+        <ul class="tight">
+          <li><strong>Cadence:</strong> Shift from wasteful daily LTL to <strong>2–3x/week high-fill consolidated drops</strong> (AI checks DC RSL buffer).</li>
+          <li><strong>Vehicle Match:</strong> Larger insulated/reefer trucks with higher payload density (+22% load factor → lower <code>tCO2e/tonne</code>).</li>
+          <li><strong>Empty Return Attack (34% → 16%):</strong> AI pairs return legs with reusable crate/tray recovery, inter-DC balancing, &amp; compatible partner backhauls.</li>
+          <li><strong>Smart Co-Load Guardrail:</strong> In thin rural/outer GT zones, AI dynamically co-loads Tier 1+2 so split fleets never add miles.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="row">
+      <div class="card f13">
+        <div class="ctitle">Closing the 880-Truck Logger &amp; DC Ageing Gap for &lt;₹2.6 Cr <span class="badge b-amber">Low-Cost Telemetry</span></div>
+        <table>
+          <thead><tr><th>Layer</th><th>Current Blind Spot</th><th>Low-Cost Practical Solution</th><th>Cost &amp; Impact</th></tr></thead>
+          <tbody>
+            <tr><td><strong>DC Batch RSL</strong></td><td>Zero batch ageing data at 9 DCs (18% waste)</td><td>Smartphone QR/GS1 pallet scans at DC Gate-In/Out feeding live FEFO</td><td>~₹0.4 cr; unlocks RSL-to-Channel matching</td></tr>
+            <tr><td><strong>Stratified BLE</strong></td><td>Loggers on only 220 / 1,100 trucks (20%)</td><td>450 reusable NFC/BLE temp-tags rotated onto high-risk summer/long routes</td><td>~₹1.2 cr; driver phone auto-reads at e-POD</td></tr>
+            <tr><td><strong>Thermal Twin</strong></td><td>880 trucks unlogged daily (13% transit loss)</td><td>ML physics twin infers spoilage risk from 220 loggers + IMD route temp + stops</td><td>~₹1.0 cr; triggers proactive T-1 diversion</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-navy f1" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div class="ctitle">Bimodal Logistics Impact</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px;">
+          <div style="background:rgba(255,255,255,0.08); padding:8px; border-radius:6px;">
+            <div style="font-size:20px; font-weight:800; color:#5ce1e6;">34% → 16%</div>
+            <div style="font-size:10px; color:#cbd5e1;">Empty Return Trips</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.08); padding:8px; border-radius:6px;">
+            <div style="font-size:20px; font-weight:800; color:#fbd38d;">−21.0%</div>
+            <div style="font-size:10px; color:#cbd5e1;">Outbound tCO2e/yr</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.08); padding:8px; border-radius:6px;">
+            <div style="font-size:20px; font-weight:800; color:#5ce1e6;">4–10 AM</div>
+            <div style="font-size:10px; color:#cbd5e1;">EV Heat-Safe Window</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.08); padding:8px; border-radius:6px;">
+            <div style="font-size:20px; font-weight:800; color:#fbd38d;">₹3.5 Cr/yr</div>
+            <div style="font-size:10px; color:#cbd5e1;">Net Freight Savings</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 5 / 10</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">05 | Make It Stick: Adoption, Policy &amp; Incentive Redesign</span><span class="hdr-title">Winning Over Planners, 2,400 Distributors &amp; 70% 3PL Fleets</span></div>
+    <span class="hdr-tag">Objective 3 • Human Oversight</span>
+  </div>
+  <div class="action-bar"><span>Adoption Rule:</span> Algorithms fail when they take away autonomy or income. Our design keeps humans in control of exceptions and makes every partner earn <em>more</em> by cutting waste and empty miles.</div>
+  <div class="body">
+    <div class="row f1">
+      <div class="card f1" style="border-top:5px solid #0b1f3a; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div class="ctitle">1. Planners &amp; Sales (ASMs) <span class="badge b-navy">Fix 60% Overrides</span></div>
+          <ul class="tight">
+            <li><strong>Glass-Box Trust:</strong> Shows Base + Weather/Festival + Return-Risk drivers &amp; ₹ Stockout vs Expiry trade-off—never a bare number.</li>
+            <li><strong>±15% Auto-Band:</strong> Orders inside ±15% flow smoothly; overrides beyond ±15% require a 1-click reason tag (wedding, local promo, strike).</li>
+            <li><strong>FVA Governance:</strong> Weekly <em>Forecast Value Added</em> shows whether human overrides improved or hurt accuracy.</li>
+            <li><strong>KPI Shift:</strong> Move ASMs from <em>Gross Primary Billing</em> to <strong>Net Realized Sales (Dispatch − Credit Notes) + ≥97% SLA</strong>.</li>
+          </ul>
+        </div>
+        <div style="background:#f1f5f9; padding:7px 10px; border-radius:5px; font-size:10.5px; font-weight:700; color:#0b1f3a; margin-top:8px;">Result: Overrides drop from 60% → &lt;15% while preserving local street intelligence.</div>
+      </div>
+
+      <div class="card f1" style="border-top:5px solid #00a896; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div class="ctitle">2. Distributors &amp; Kiranas <span class="badge b-teal">Fix 47% Returns</span></div>
+          <ul class="tight">
+            <li><strong>AI = Acceptor Only:</strong> AI <em>never</em> auto-rejects an order or credit note (prevents competitor switching in 52% GT).</li>
+            <li><strong>Human Exception Loop:</strong> Excess orders above AI band are auto-routed to the ASM for 1-tap approval on genuine local spikes.</li>
+            <li><strong>Freshness Bonus:</strong> <strong>+0.75% to +1.5% quarterly rebate</strong> for distributors keeping returns &lt;3% (self-funded from saved waste).</li>
+            <li><strong>3-Strike Governance:</strong> Only <em>chronic repeat rejectors</em> whose excess orders expire face stepped return-cover reduction (100% → 75% → 50%).</li>
+          </ul>
+        </div>
+        <div style="background:#e6f7f5; padding:7px 10px; border-radius:5px; font-size:10.5px; font-weight:700; color:#007f73; margin-top:8px;">Result: Protects 52% GT loyalty while cutting returns 35% (₹14.8 cr/yr saved).</div>
+      </div>
+
+      <div class="card f1" style="border-top:5px solid #f4a261; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div class="ctitle">3. 3PL Fleets &amp; Drivers <span class="badge b-amber">Fix Trip-Pay Clash</span></div>
+          <ul class="tight">
+            <li><strong>End Pure Per-Trip Penalty:</strong> Replace flat trip rates with <strong>Guaranteed Trip Floor + Load/Drop Efficiency Bonus</strong>.</li>
+            <li><strong>35% Backhaul Profit-Share:</strong> Fleet partners earn 35% of savings/revenue on AI-matched return loads (empty rate 34% → 16%).</li>
+            <li><strong>Driver Turnaround Win:</strong> Scheduled e-POD dock windows cut plant/DC detention by 30–45 mins/trip—more daily trips per driver.</li>
+            <li><strong>Zero-Risk EV Terms:</strong> 40 EV drivers get fixed pre-dawn urban shift pay—no range anxiety or afternoon heat exposure.</li>
+          </ul>
+        </div>
+        <div style="background:#fff7ed; padding:7px 10px; border-radius:5px; font-size:10.5px; font-weight:700; color:#9a3412; margin-top:8px;">Result: 3PL net revenue per truck-day rises +12–18%, turning resistance into pull.</div>
+      </div>
+    </div>
+    <div class="card-navy" style="padding:9px 16px; display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:12px; font-weight:700; color:#5ce1e6;">ZERO-FRICTION CHANGE MANAGEMENT:</span>
+      <span style="font-size:11.5px;">40% paper distributors use <strong>WhatsApp invoice/return photo OCR</strong> (no software install) • 3PL transition pool (₹3.2 cr) guarantees zero income dip in Months 1–6.</span>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 6 / 10</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">06 | Business Impact &amp; Financial Viability</span><span class="hdr-title">₹14.5 Cr Spend Delivers ₹32.0 Cr/Yr P&amp;L Benefit &amp; 13.2-Month Payback</span></div>
+    <span class="hdr-tag">Objective 4 • 20% Rubric</span>
+  </div>
+  <div class="action-bar"><span>CFO Auditability:</span> Even after an explicit 80% COGS/credit-note realization haircut, full ₹14.5 cr investment pays back in <strong>Month 13.2</strong> (and Month 14.1 break-even under a 25% downside stress test).</div>
+  <div class="body">
+    <div class="kpi-grid">
+      <div class="kpi navy"><div class="kpi-val">₹14.50 Cr</div><div class="kpi-lbl">24m Capex + Opex Spend</div><div class="kpi-sub">₹5.3cr Capex + ₹9.2cr Opex (₹3.5cr buffer)</div></div>
+      <div class="kpi"><div class="kpi-val">₹34.11 Cr/yr</div><div class="kpi-lbl">Gross Wastage Avoided</div><div class="kpi-sub">Wastage drops 7.8% → 4.86% at scale</div></div>
+      <div class="kpi amber"><div class="kpi-val">₹31.99 Cr/yr</div><div class="kpi-lbl">Conservative P&amp;L EBIT Gain</div><div class="kpi-sub">₹27.3cr (80% haircut) + ₹3.5cr freight + ₹1.2cr SLA</div></div>
+      <div class="kpi"><div class="kpi-val">₹41.24 Cr</div><div class="kpi-lbl">30-Month Net Cumulative Value</div><div class="kpi-sub">Stress Test (25% waste cut): ₹20.01 Cr net</div></div>
+    </div>
+    <div class="card" style="padding:8px 12px;">
+      <svg viewBox="0 0 1200 220" width="100%" height="215" xmlns="http://www.w3.org/2000/svg"><text x="10" y="16" font-size="12" font-weight="700" fill="#0b1f3a">Annual Wastage Bridge: ₹90.0 Cr → ₹55.9 Cr (−37.9%)</text><rect x="16" y="36.5" width="66" height="148.5" rx="3" fill="#64748b"/><text x="49" y="31.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">₹90.0</text><text x="49" y="202" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Baseline</text><rect x="102" y="36.5" width="66" height="24.4" rx="3" fill="#00a896"/><text x="135" y="31.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−14.8</text><text x="135" y="202" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Returns −35%</text><rect x="188" y="60.9" width="66" height="13.0" rx="3" fill="#00a896"/><text x="221" y="55.9" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−7.9</text><text x="221" y="202" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Plant −40%</text><rect x="274" y="74.0" width="66" height="12.0" rx="3" fill="#00a896"/><text x="307" y="69.0" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−7.3</text><text x="307" y="202" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">DC Ageing −45%</text><rect x="360" y="86.0" width="66" height="6.8" rx="3" fill="#00a896"/><text x="393" y="81.0" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−4.1</text><text x="393" y="202" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Transit −35%</text><rect x="446" y="92.8" width="66" height="92.2" rx="3" fill="#0b1f3a"/><text x="479" y="87.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">₹55.9</text><text x="479" y="202" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">New Waste</text><line x1="560" y1="8" x2="560" y2="210" stroke="#cbd5e1" stroke-width="1"/><text x="580" y="16" font-size="12" font-weight="700" fill="#0b1f3a">Cumulative Net P&amp;L Cashflow Curve (₹ Cr, Base vs Stress Test)</text><line x1="600" y1="152" x2="1175" y2="152" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,3"/><text x="595" y="155" text-anchor="end" font-size="9" fill="#64748b">₹0</text><line x1="600" y1="127.5" x2="1175" y2="127.5" stroke="#e2e8f0" stroke-width="1"/><text x="595" y="130.5" text-anchor="end" font-size="9" fill="#64748b">₹10</text><line x1="600" y1="103.0" x2="1175" y2="103.0" stroke="#e2e8f0" stroke-width="1"/><text x="595" y="106.0" text-anchor="end" font-size="9" fill="#64748b">₹20</text><line x1="600" y1="78.5" x2="1175" y2="78.5" stroke="#e2e8f0" stroke-width="1"/><text x="595" y="81.5" text-anchor="end" font-size="9" fill="#64748b">₹30</text><line x1="600" y1="54.0" x2="1175" y2="54.0" stroke="#e2e8f0" stroke-width="1"/><text x="595" y="57.0" text-anchor="end" font-size="9" fill="#64748b">₹40</text><text x="615" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M3</text><text x="675" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M6</text><text x="735" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M9</text><text x="795" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M12</text><text x="855" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M15</text><text x="915" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M18</text><text x="975" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M21</text><text x="1035" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M24</text><text x="1095" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M27</text><text x="1155" y="205" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">M30</text><polyline fill="none" stroke="#f4a261" stroke-width="2.5" stroke-dasharray="5,3" points="615,156.9 675,159.3 735,159.2 795,156.5 855,150.2 915,142.2 975,132.7 1035,122.8 1095,112.9 1155,103.0"/><polyline fill="none" stroke="#00a896" stroke-width="3.5" points="615,156.3 675,156.9 735,153.3 795,145.8 855,133.6 915,119.0 975,102.3 1035,85.3 1095,68.1 1155,51.0"/><circle cx="615" cy="156.3" r="4" fill="#0b1f3a"/><circle cx="675" cy="156.9" r="4" fill="#0b1f3a"/><circle cx="735" cy="153.3" r="4" fill="#0b1f3a"/><circle cx="795" cy="145.8" r="4" fill="#0b1f3a"/><text x="795" y="137.8" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0b1f3a">₹2.5</text><circle cx="855" cy="133.6" r="4" fill="#0b1f3a"/><circle cx="915" cy="119.0" r="4" fill="#0b1f3a"/><circle cx="975" cy="102.3" r="4" fill="#0b1f3a"/><circle cx="1035" cy="85.3" r="4" fill="#0b1f3a"/><text x="1035" y="77.3" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0b1f3a">₹27.2</text><circle cx="1095" cy="68.1" r="4" fill="#0b1f3a"/><circle cx="1155" cy="51.0" r="4" fill="#0b1f3a"/><text x="1155" y="43.0" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0b1f3a">₹41.2</text><text x="1149" y="116.0" text-anchor="end" font-size="9.5" font-weight="700" fill="#c2410c">Stress: ₹20.0cr</text><rect x="735" y="34" width="165" height="36" rx="5" fill="#e6f7f5" stroke="#00a896"/><text x="743" y="49" font-size="10" font-weight="800" fill="#0b1f3a">Break-Even: M9.5</text><text x="743" y="62" font-size="9.5" font-weight="600" fill="#007f73">Full ₹14.5cr Payback: M13.2</text><rect x="915" y="34" width="175" height="36" rx="5" fill="#fff7ed" stroke="#f4a261"/><text x="923" y="49" font-size="10" font-weight="800" fill="#9a3412">Stress (25% Cut): M14.1</text><text x="923" y="62" font-size="9.5" font-weight="600" fill="#9a3412">Still &lt;30m CFO Guardrail</text></svg>
+    </div>
+    <div class="row f1">
+      <div class="card f13">
+        <div class="ctitle">24-Month Investment Breakdown (≤ ₹18.0 Cr Guardrail) <span class="badge b-navy">Budget</span></div>
+        <table>
+          <thead><tr><th>Workstream</th><th class="num">Capex</th><th class="num">24m Opex</th><th class="num">Total (Cr)</th></tr></thead>
+          <tbody>
+            <tr><td>AI Engine, MLOps &amp; Glass-Box Co-Pilot</td><td class="num">₹2.40</td><td class="num">₹1.80</td><td class="num">₹4.20</td></tr>
+            <tr><td>WhatsApp OCR &amp; Credit-Note Ledger</td><td class="num">₹0.60</td><td class="num">₹0.60</td><td class="num">₹1.20</td></tr>
+            <tr><td>DC QR Gate-In + 450 BLE Tags + Twin</td><td class="num">₹1.50</td><td class="num">₹1.10</td><td class="num">₹2.60</td></tr>
+            <tr><td>3PL Backhaul &amp; Freshness Transition Pool</td><td class="num">₹0.00</td><td class="num">₹3.20</td><td class="num">₹3.20</td></tr>
+            <tr><td>Change Mgmt, Training, PMO &amp; Reserve</td><td class="num">₹0.80</td><td class="num">₹2.50</td><td class="num">₹3.30</td></tr>
+            <tr><td><strong>Total 24-Month Investment</strong></td><td class="num"><strong>₹5.30</strong></td><td class="num"><strong>₹9.20</strong></td><td class="num"><strong>₹14.50 Cr</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-teal f1">
+        <div class="ctitle">Service Level Guardrail Impact <span class="badge b-teal">No Shelf Loss</span></div>
+        <ul class="tight">
+          <li><strong>Modern Trade (21% rev) &amp; Q-Comm (15%, 3x growth):</strong> Hard <code>P(Fill) ≥ 97%</code> optimizer constraint + priority short-RSL allocation maintains <strong>≥97.2% fill rate</strong>, avoiding ~₹1.2 cr/yr penalties.</li>
+          <li><strong>General Trade (52% rev):</strong> Daily Tier-1 curd/bakery runs prevent kirana stock-outs while cutting hoarding returns.</li>
+          <li><strong>HoReCa (12% rev):</strong> Absorbs predictable medium-RSL batches smoothly.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 7 / 10</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">07 | Emissions Intensity &amp; Sustainability-Linked Loan</span><span class="hdr-title">Beating the 15% tCO2e/Tonne Guardrail (1.019 → 0.854 tCO2e/t = −16.2%)</span></div>
+    <span class="hdr-tag">Guardrail #4 • Verifiable MRV</span>
+  </div>
+  <div class="action-bar"><span>Critical Math Catch:</span> Cutting overproduction lowers <em>both</em> emissions and dispatched tonnes—so intensity stays flat unless logistics/plant intensity drops. Our Dual-Engine cuts <strong>19,500 tCO2e/yr</strong>!</div>
+  <div class="body">
+    <div class="row f1">
+      <div class="card f2" style="padding:10px 14px;">
+        <svg viewBox="0 0 740 245" width="100%" height="235" xmlns="http://www.w3.org/2000/svg"><text x="10" y="16" font-size="12" font-weight="700" fill="#0b1f3a">Plant + Outbound Emissions Waterfall (k tCO2e/yr) &amp; Intensity (tCO2e/t)</text><rect x="22" y="38.8" width="72" height="156.2" rx="3" fill="#475569"/><text x="58" y="23.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">110.0k</text><text x="58" y="34.8" text-anchor="middle" font-size="9" font-weight="700" fill="#007f73">1.019 t/t</text><text x="58" y="212" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">FY26 Base</text><rect x="120" y="38.8" width="72" height="6.6" rx="3" fill="#00a896"/><text x="156" y="23.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−4.65k</text><text x="156" y="34.8" text-anchor="middle" font-size="9" font-weight="700" fill="#007f73">−7.5% out</text><text x="156" y="212" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Empty Ret.</text><text x="156" y="224" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">34%→16%</text><rect x="218" y="45.4" width="72" height="7.9" rx="3" fill="#00a896"/><text x="254" y="30.4" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−5.58k</text><text x="254" y="41.4" text-anchor="middle" font-size="9" font-weight="700" fill="#007f73">−9.0% out</text><text x="254" y="212" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Bimodal</text><text x="254" y="224" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Consolid.</text><rect x="316" y="53.3" width="72" height="5.0" rx="3" fill="#00a896"/><text x="352" y="38.3" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−2.79k</text><text x="352" y="49.3" text-anchor="middle" font-size="9" font-weight="700" fill="#007f73">−4.5% out</text><text x="352" y="212" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">40 EVs +</text><text x="352" y="224" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Partner CNG</text><rect x="414" y="57.3" width="72" height="5.0" rx="3" fill="#0284c7"/><text x="450" y="42.3" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−1.68k</text><text x="450" y="53.3" text-anchor="middle" font-size="9" font-weight="700" fill="#007f73">−3.5% plt</text><text x="450" y="212" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Plant Rework</text><text x="450" y="224" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">& CIP Cut</text><rect x="512" y="59.7" width="72" height="6.8" rx="3" fill="#0284c7"/><text x="548" y="44.7" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">−4.80k</text><text x="548" y="55.7" text-anchor="middle" font-size="9" font-weight="700" fill="#007f73">−10.0% plt</text><text x="548" y="212" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Chiller AI +</text><text x="548" y="224" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">Solar PPA</text><rect x="610" y="66.5" width="72" height="128.5" rx="3" fill="#0b1f3a"/><text x="646" y="51.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0b1f3a">90.5k</text><text x="646" y="62.5" text-anchor="middle" font-size="9" font-weight="700" fill="#007f73">0.854 t/t</text><text x="646" y="212" text-anchor="middle" font-size="9.5" font-weight="600" fill="#334e68">FY29 Net</text><line x1="15" y1="64.6" x2="725" y2="64.6" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5,3"/><rect x="132" y="70.6" width="268" height="17" rx="3" fill="#fef2f2" stroke="#fca5a5"/><text x="266" y="82.6" text-anchor="middle" font-size="9.5" font-weight="700" fill="#dc2626">15% Guardrail Cap (≤91.8k tCO2e on 106k t)</text></svg>
+      </div>
+      <div class="col f1">
+        <div class="card-navy">
+          <div class="ctitle">Intensity Equation (Labeled)</div>
+          <div style="font-size:11px; line-height:1.45;">
+            <strong>FY26 Proxy Baseline:</strong><br/>
+            110,000 tCO2e / ~108,000 t dispatched* = <strong style="color:#fbd38d;">1.019 tCO2e/t</strong><br/><br/>
+            <strong>FY29 Target State:</strong><br/>
+            90,500 tCO2e / ~106,000 t dispatched** = <strong style="color:#5ce1e6;">0.854 tCO2e/t</strong><br/><br/>
+            <span style="font-size:14px; font-weight:800; color:#4ade80;">Net Intensity Cut: −16.2%</span><br/>
+            <span style="font-size:10px; color:#cbd5e1;">(Absolute emissions cut: −17.7%; +1.2% safety buffer above 15% loan trigger)</span>
+          </div>
+        </div>
+        <div class="card-amber" style="font-size:10.5px; line-height:1.35;">
+          <strong>*Tonnage Assumption (Sec. 5):</strong> Blended net realization ₹115/kg (~100k t sold + ~8k t wasted dispatch = 108k t). **FY29 reflects −3.0k t fewer wasted dispatches + ~1.0k t higher MT/QC fulfilled volume.
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="card f1">
+        <div class="ctitle">Why Dual-Engine (Outbound + Plant) Is Essential <span class="badge b-teal">No Offsets</span></div>
+        <table>
+          <thead><tr><th>Scope</th><th>Baseline</th><th>Action Levers</th><th>Cut</th><th>FY29 Net</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Outbound Logistics</strong></td><td>62,000 t</td><td>Empty backhauls 34%→16% (−4.65k) + Bimodal consolidation (−5.58k) + Pre-dawn 40 EVs &amp; partner CNG (−2.79k)</td><td><strong>−21.0%</strong></td><td>48,980 t</td></tr>
+            <tr><td><strong>Plants (Scope 1&amp;2)</strong></td><td>48,000 t</td><td>Overproduction/CIP rework cut (−1.68k) + Chiller setpoint AI &amp; Open-Access Solar PPA at 3 plants (−4.80k)</td><td><strong>−13.5%</strong></td><td>41,520 t</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card f1">
+        <div class="ctitle">Lender-Grade Verifiable MRV Stack <span class="badge b-navy">ISO-14083 / CEA</span></div>
+        <ul class="tight">
+          <li><strong>Activity Data:</strong> Actual tonnes dispatched from plant weighbridges/e-POD; km &amp; fuel from FASTag/GPS &amp; 3PL fuel-slips; metered kWh at 3 plants.</li>
+          <li><strong>Public Emission Factors:</strong> GLEC Framework v3 / India GHG Program diesel factors + CEA India Grid EF + Third-party Green PPA I-REC certificates.</li>
+          <li><strong>Loan Trigger:</strong> Quarterly intensity ledger audited annually—unlocking cheaper debt rate by FY29.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 8 / 10</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">08 | Strategic Stand, Phased Roadmap &amp; Risk Fallbacks</span><span class="hdr-title">NCR-First Fast Start: Visible Results by Jan Board, National Scale in 24 Mos</span></div>
+    <span class="hdr-tag">Objectives 5 &amp; 6 • 15% Rubric</span>
+  </div>
+  <div class="action-bar"><span>Our Stand:</span> Launch fast in <strong>NCR only</strong> (Ghaziabad plant + NCR DCs + 40 EVs) to deliver Jan Board proof and fix trust/incentive bugs before scaling—NOT a slow company-wide ERP/AI build.</div>
+  <div class="body">
+    <div class="row">
+      <div class="card-teal f13">
+        <div class="ctitle">Why NCR-First vs Company-Wide Platform First <span class="badge b-teal">Clear Choice</span></div>
+        <ul class="tight">
+          <li><strong>Why NCR Wins Now:</strong> HQ density (~48% est. rev), highest Q-comm (3x) &amp; MT concentration, all <strong>40 trial EVs already in NCR</strong>, and lets us fix Ghaziabad 3PL/distributor friction in 1 dense ring-fence before scaling.</li>
+          <li><strong>Jan Board Urgency:</strong> Platform-first yields zero P&amp;L proof in 30–45 days; NCR-first puts real FVA &amp; ledger wins on the table in January.</li>
+        </ul>
+      </div>
+      <div class="card-amber f1">
+        <div class="ctitle">What Evidence Would Change Our Mind? <span class="badge b-amber">Reversal Triggers</span></div>
+        <ul class="tight">
+          <li><strong>Switch to Jaipur-First if:</strong> NCR GT distributor churn exceeds <strong>&gt;3% volume in 60 days</strong> OR Jaipur SKUs show higher weather-driven waste variance.</li>
+          <li><strong>Switch to National Data Layer First if:</strong> Cross-region priors fail (&lt;20% generalization from NCR to Jaipur/Ludhiana) or MT/Q-comm chains demand unified national SLA integration immediately.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="padding:9px 14px;">
+      <div class="ctitle">4-Horizon Rollout Roadmap (Jan Board → 90 Days → 12 Months → 24 Months) <span class="badge b-navy">Phased Execution</span></div>
+      <table>
+        <thead><tr><th style="width:17%;">Horizon</th><th style="width:30%;">Demand, Inventory &amp; Governance</th><th style="width:30%;">Bimodal Logistics &amp; Plant Carbon</th><th style="width:23%;">Board / P&amp;L Milestone</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Jan Board</strong><br/>(Days 1–45)</td><td>Unify Finance–Ops Credit-Note Ledger (NCR); Shadow Co-Pilot + ±15% band on 2 NCR DCs + Q-comm/MT</td><td>40 NCR EVs locked to 4–10 AM Q-comm/curd loops; QR Gate-In live at Ghaziabad &amp; 2 DCs</td><td><strong>Visible Proof:</strong> FVA baseline + ₹22 cr lag exposed + EV uptime log</td></tr>
+          <tr><td><strong>90 Days</strong><br/>(NCR Full)</td><td>WhatsApp OCR live for NCR paper dist.; AI-Acceptor + Freshness Bonus pilot; full 4 NCR DCs</td><td>Bimodal Tier 1/2 split + 3PL hybrid trip-floor/backhaul contract live; 150 BLE tags deployed</td><td><strong>NCR Run-Rate:</strong> −25% NCR waste; 3PL backhauls ↑; ≥97% MT/QC fill</td></tr>
+          <tr><td><strong>12 Months</strong><br/>(Jaipur + Ludhiana)</td><td>Scale Co-Pilot + OCR + Freshness Bonus to Jaipur (2 DCs) &amp; Ludhiana (3 DCs) via transfer priors</td><td>All 450 BLE tags + Thermal Twin active; empty returns &lt;20%; Solar PPA signed at 2+ plants</td><td><strong>Payback Crossed:</strong> Break-even M9.5; full ₹14.5cr near payback (M13.2)</td></tr>
+          <tr><td><strong>24 Months</strong><br/>(Full Network)</td><td>Dynamic inter-DC rebalancing &amp; T-2 channel diversion across all 140k outlets &amp; 2,400 dist.</td><td>Empty returns ≤16%; 3 plants on Solar PPA + Chiller AI; audited ISO-14083 carbon ledger</td><td><strong>Full Impact:</strong> ₹32 cr/yr P&amp;L gain; <strong>−16.2% tCO2e/t</strong> (loan unlocked)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card" style="padding:8px 14px;">
+      <div class="ctitle">Key Execution Risks &amp; Pre-Committed Fallback Plans <span class="badge b-red">Mitigation</span></div>
+      <table>
+        <thead><tr><th>Risk</th><th>Early Trigger</th><th>Pre-Committed Fallback Plan</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Paper OCR Adoption Lag</strong></td><td>&lt;60% NCR paper dist. upload slips by D60</td><td>Shift capture to company van-salesmen/ASMs via 1-tap delivery photo + lean on cluster priors</td></tr>
+          <tr><td><strong>3PL Backhaul Resistance</strong></td><td>Empty returns stay &gt;25% at M4</td><td>Guarantee return-leg crate/inter-DC loads on dedicated 30% core fleet first before open backhauls</td></tr>
+          <tr><td><strong>EV Summer Heat Drain</strong></td><td>NCR EV range drops &gt;25% in May–June</td><td>Restrict EVs strictly to &lt;40 km pre-dawn (4–8 AM) Q-comm drops; shift daytime runs to CNG LCVs</td></tr>
+          <tr><td><strong>Distributor Churn Risk</strong></td><td>&gt;2% NCR GT distributor defection threat</td><td>Pause 3-strike step-down; deploy ASM relationship retention + Freshness Bonus credit-line boost</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 9 / 10</span></div>
+</div>
+
+<div class="slide">
+  <div class="hdr">
+    <div class="hdr-left"><span class="hdr-kicker">09 | Final Scorecard, Jan Board Ask &amp; Appendix Index</span><span class="hdr-title">100% Guardrail-Compliant, Defensible &amp; Ready for Jan Board Action</span></div>
+    <span class="hdr-tag">Decision Ask &amp; Thank You</span>
+  </div>
+  <div class="action-bar"><span>Bottom Line for Meera Kapoor &amp; Blue Yonder Panel:</span> Fresh-Chain Co-Pilot turns Harvest Hearth's ₹90 cr expiry bleed into ₹32 cr/yr P&amp;L cash while unlocking the FY29 green loan—with zero ERP rip-and-replace.</div>
+  <div class="body">
+    <div class="row f1">
+      <div class="card f15">
+        <div class="ctitle">Guardrail Compliance &amp; Scenario A Scorecard <span class="badge b-green">All Passed</span></div>
+        <table>
+          <thead><tr><th>Guardrail Area</th><th>Case Constraint</th><th>Scenario A Result</th><th>Safety Margin</th></tr></thead>
+          <tbody>
+            <tr><td><strong>24m Budget</strong></td><td>≤ ₹18.0 Cr (capex + opex)</td><td><strong>₹14.50 Cr</strong> (₹5.3c + ₹9.2o)</td><td><span class="badge b-green">₹3.50 Cr Buffer</span></td></tr>
+            <tr><td><strong>CFO Payback</strong></td><td>≤ 30 Months, P&amp;L traceable</td><td><strong>13.2 Mos</strong> (Break-even M9.5)</td><td><span class="badge b-green">16.8m Early (14.1m Stress)</span></td></tr>
+            <tr><td><strong>Service Level</strong></td><td>97% MT &amp; Q-Comm fill rate</td><td><strong>≥ 97.2%</strong> protected</td><td><span class="badge b-green">Hard Optimizer Floor</span></td></tr>
+            <tr><td><strong>Emissions Intensity</strong></td><td>−15% tCO2e/t (Plants+Out)</td><td><strong>−16.2%</strong> (1.019 → 0.854)</td><td><span class="badge b-green">+1.2 pp Cushion</span></td></tr>
+            <tr><td><strong>Wastage Reduction</strong></td><td>Cut ₹90 cr (7.8% Finance)</td><td><strong>₹34.11 Cr/yr</strong> (7.8%→4.86%)</td><td><span class="badge b-green">−37.9% Wastage</span></td></tr>
+            <tr><td><strong>Stakeholder Adoption</strong></td><td>Win Planners, GT, 3PLs</td><td><strong>Glass-box + Acceptor + Backhaul</strong></td><td><span class="badge b-green">Fixes Both Pilot Flaws</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="col f1">
+        <div class="card-navy f1">
+          <div class="ctitle">3 Immediate Decisions for Jan Board</div>
+          <ul class="tight">
+            <li><strong>1. Release ₹4.70 Cr Phase-1 (NCR 6-Mo Budget):</strong> Fund NCR Co-Pilot shadow launch, QR Gate-In, 150 BLE tags &amp; WhatsApp OCR.</li>
+            <li><strong>2. Mandate Unified Credit-Note Ledger:</strong> Align Finance (7.8%) &amp; Ops (5.9%) KPIs to Net Realized Sales before Q1 close.</li>
+            <li><strong>3. Authorize Commercial Pilot Terms:</strong> Approve NCR Freshness Bonus + 3PL hybrid trip-floor/backhaul contract template.</li>
+          </ul>
+        </div>
+        <div class="card-teal">
+          <div class="ctitle">Uncounted Appendix &amp; Live Demo <span class="badge b-teal">Reference</span></div>
+          <div style="font-size:11px; line-height:1.38;">
+            • <strong>App. A:</strong> Full P&amp;L, 30-Mo Cashflow &amp; 25% Stress Sensitivity<br/>
+            • <strong>App. B:</strong> Public Emission Factors (GLEC v3, CEA) &amp; Vendor Cost Sources<br/>
+            • <strong>App. C:</strong> Labeled Assumptions &amp; Counterfactual Math Spec<br/>
+            • <strong>Dec 12 Final:</strong> Live Interactive NCR Co-Pilot &amp; Bimodal Simulator Demo
+          </div>
+        </div>
+      </div>
+    </div>
+    <div style="background:linear-gradient(90deg, #0b1f3a 0%, #0f355e 65%, #007f73 100%); color:#fff; border-radius:8px; padding:14px 24px; display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <div style="font-size:19px; font-weight:800; letter-spacing:0.3px;">Thank You — Ready for Blue Yonder Panel Q&amp;A</div>
+        <div style="font-size:11.5px; color:#cbd5e1; margin-top:2px;">Harvest Hearth Foods | Fresh-Chain Co-Pilot: Cutting Wastage &amp; Emissions Without Losing the Shelf</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:13px; font-weight:800; color:#5ce1e6;">₹41.24 Cr 30-Mo Net Value</div>
+        <div style="font-size:11px; color:#fbd38d;">−19,500 tCO2e/yr | 100% Guardrails Met</div>
+      </div>
+    </div>
+  </div>
+  <div class="ftr"><span>HARVEST HEARTH FOODS | CHAIN REACTION ROUND 2 (BLUE YONDER PANEL)</span><span>Source: Harvest Hearth Case Brief Exhibits 1-4; Labeled Scenario A Financial & Carbon Model</span><span>Slide 10 / 10</span></div>
+</div>
+</body>
+</html>
