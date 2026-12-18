@@ -29,13 +29,35 @@ const state = {
 const SESSIONS_TTL_MS = 5 * 60 * 1000;   // 5 minutes
 const COURSES_TTL_MS  = 10 * 60 * 1000;  // 10 minutes
 
-const SLOT_TIMES = {
+function formatSlotStartLabel(value) {
+  if (!value) return '';
+  const [h, m] = value.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+const DEFAULT_SLOT_TIMES = {
   1: { start: '10:00', end: '11:30', label: '10:00 AM' },
   2: { start: '12:00', end: '13:30', label: '12:00 PM' },
   3: { start: '14:30', end: '16:00', label: '02:30 PM' },
   4: { start: '16:30', end: '18:00', label: '04:30 PM' },
   5: { start: '18:00', end: '19:30', label: '06:00 PM' },
 };
+
+const SLOT_TIMES = (() => {
+  const src = window.COHORT_SLOTS;
+  if (!src || typeof src !== 'object' || Object.keys(src).length === 0) {
+    return DEFAULT_SLOT_TIMES;
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(src)) {
+    out[k] = {
+      start: v.start || '',
+      end: v.end || '',
+      label: formatSlotStartLabel(v.start) || v.label || `Slot ${k}`,
+    };
+  }
+  return out;
+})();
 
 function sessionTimes(session) {
   const fallback = SLOT_TIMES[session?.slot] || {};

@@ -101,7 +101,7 @@ class ClassSession(db.Model):
     cohort = db.Column(db.String(4), nullable=False, default='PGP1', index=True)
 
     def to_dict(self):
-        slot_obj = TimeSlot.query.filter_by(slot_number=self.slot).first()
+        slot_obj = TimeSlot.query.filter_by(slot_number=self.slot, cohort=self.cohort).first()
         slot_time = slot_obj.start_time if slot_obj else ''
         effective_start = self.start_time or (slot_obj.start_time if slot_obj else '')
         effective_end = self.end_time or (slot_obj.end_time if slot_obj else '')
@@ -114,6 +114,7 @@ class ClassSession(db.Model):
             'date': self.date.isoformat(),
             'day_name': self.day_name,
             'slot': self.slot,
+            'cohort': self.cohort or 'PGP1',
             'slot_time': slot_time,
             'start_time': effective_start,
             'end_time': effective_end,
@@ -142,9 +143,13 @@ class Notification(db.Model):
 # ─── TimeSlot ─────────────────────────────────────────────────────────────────
 
 class TimeSlot(db.Model):
-    """Configurable time slot definitions."""
+    """Configurable time slot definitions per cohort."""
+    __table_args__ = (
+        db.UniqueConstraint('slot_number', 'cohort', name='uq_time_slot_number_cohort'),
+    )
     id = db.Column(db.Integer, primary_key=True)
-    slot_number = db.Column(db.Integer, nullable=False, unique=True)    # 1, 2, 3, 4…
+    slot_number = db.Column(db.Integer, nullable=False)    # 1, 2, 3, 4…
+    cohort = db.Column(db.String(4), nullable=False, default='PGP1', index=True)
     label = db.Column(db.String(50), nullable=False)        # e.g. '09:30 AM – 11:00 AM'
     start_time = db.Column(db.String(5), nullable=False)    # 'HH:MM' 24h
     end_time = db.Column(db.String(5), nullable=False)      # 'HH:MM' 24h
@@ -154,6 +159,7 @@ class TimeSlot(db.Model):
         return {
             'id': self.id,
             'slot_number': self.slot_number,
+            'cohort': self.cohort or 'PGP1',
             'label': self.label,
             'start_time': self.start_time,
             'end_time': self.end_time,
@@ -207,6 +213,7 @@ class Reminder(db.Model):
     reminder_type = db.Column(db.String(20), nullable=False)
     remarks = db.Column(db.Text, nullable=False, default='')
     is_public = db.Column(db.Boolean, nullable=False, default=False)
+    cohort = db.Column(db.String(4), nullable=False, default='PGP1', index=True)
     created_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow, nullable=False)
 
     user = db.relationship('User', backref='reminders')
@@ -218,6 +225,7 @@ class Reminder(db.Model):
             'id': self.id,
             'user_id': self.user_id,
             'username': self.user.username,
+            'cohort': self.cohort or 'PGP1',
             'course_id': self.course_id,
             'course': self.course.to_dict() if self.course else None,
             'class_session_id': self.session_id,

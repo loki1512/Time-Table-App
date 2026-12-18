@@ -76,6 +76,10 @@ DEFAULT_SLOTS = [
     {'slot_number': 4, 'label': '04:30 PM – 06:00 PM', 'start_time': '16:30', 'end_time': '18:00'},
 ]
 
+DEFAULT_SLOTS_PGP2 = DEFAULT_SLOTS + [
+    {'slot_number': 5, 'label': '06:00 PM – 07:30 PM', 'start_time': '18:00', 'end_time': '19:30'},
+]
+
 COURSE_COLORS = [
     '#2952CC',  # IIM Royal Blue
     '#C9A227',  # IIM Gold
@@ -101,31 +105,31 @@ COURSE_ABBR_MAP = {
 
 # ─── Slot helpers ─────────────────────────────────────────────────────────────
 
-def get_slots_dict():
-    """Return slot dict from DB, falling back to DEFAULT_SLOTS if table is empty."""
-    slots = TimeSlot.query.order_by(TimeSlot.slot_number).all()
+def get_slots_dict(cohort='PGP1'):
+    """Return slot dict for a cohort from DB, falling back to cohort defaults if table is empty."""
+    normalized = cohort if cohort in ('PGP1', 'PGP2') else 'PGP1'
+    slots = TimeSlot.query.filter_by(cohort=normalized).order_by(TimeSlot.slot_number).all()
     if slots:
         return {s.slot_number: {'label': s.label, 'start': s.start_time, 'end': s.end_time} for s in slots}
-    return {d['slot_number']: {'label': d['label'], 'start': d['start_time'], 'end': d['end_time']} for d in DEFAULT_SLOTS}
+    defaults = DEFAULT_SLOTS_PGP2 if normalized == 'PGP2' else DEFAULT_SLOTS
+    return {d['slot_number']: {'label': d['label'], 'start': d['start_time'], 'end': d['end_time']} for d in defaults}
 
 
 def seed_default_slots():
-    """Seed or update time slots to match DEFAULT_SLOTS (Term II timings)."""
-    if TimeSlot.query.count() == 0:
-        for d in DEFAULT_SLOTS:
-            db.session.add(TimeSlot(**d))
+    """Seed default time slots per cohort (PGP1 and PGP2) when missing."""
+    cohort_defaults = {
+        'PGP1': DEFAULT_SLOTS,
+        'PGP2': DEFAULT_SLOTS_PGP2,
+    }
+    added = 0
+    for cohort, defaults in cohort_defaults.items():
+        if TimeSlot.query.filter_by(cohort=cohort).count() == 0:
+            for d in defaults:
+                db.session.add(TimeSlot(cohort=cohort, **d))
+                added += 1
+    if added:
         db.session.commit()
-        print('[OK] Default time slots seeded.')
-    else:
-        # Update existing slots so Term II times are reflected
-        for d in DEFAULT_SLOTS:
-            slot = TimeSlot.query.filter_by(slot_number=d['slot_number']).first()
-            if slot:
-                slot.label = d['label']
-                slot.start_time = d['start_time']
-                slot.end_time = d['end_time']
-        db.session.commit()
-        print('[OK] Time slots updated to Term II schedule.')
+        print(f'[OK] Seeded {added} default time slots across cohorts.')
 
 
 # ─── Course / Excel helpers ───────────────────────────────────────────────────
@@ -996,7 +1000,7 @@ def start_morning_scheduler(app):
                                     if count > 0:
                                         first = class_sessions[0]
                                         first_name = (first.course.short_name if first.course else first.subject_raw) or first.subject_raw
-                                        slot_obj = TimeSlot.query.filter_by(slot_number=first.slot).first()
+                                        slot_obj = TimeSlot.query.filter_by(slot_number=first.slot, cohort=first.cohort or 'PGP1').first()
                                         first_time = slot_obj.start_time if slot_obj else ''
                                         body = f'You have {count} class{"es" if count > 1 else ""} today. First: {first_name}' + (f' at {first_time}' if first_time else '')
                                     else:
@@ -1016,7 +1020,7 @@ def start_morning_scheduler(app):
                                     class_key = (notif.user_id, s.id)
                                     if class_key in class_sent:
                                         continue
-                                    slot_obj = TimeSlot.query.filter_by(slot_number=s.slot).first()
+                                    slot_obj = TimeSlot.query.filter_by(slot_number=s.slot, cohort=s.cohort or 'PGP1').first()
                                     if not slot_obj:
                                         continue
                                     # Compute scheduled alert time = class_start - mins_before

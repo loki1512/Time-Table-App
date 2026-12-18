@@ -16,7 +16,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 
 from extensions import db
 from models import User, Course, ClassSession, Notification, TimeSlot, Reminder, UserSelectedCourse
-from helpers import get_slots_dict, DEFAULT_SLOTS
+from helpers import get_slots_dict, DEFAULT_SLOTS, DEFAULT_SLOTS_PGP2
 
 main_bp = Blueprint('main', __name__)
 
@@ -100,7 +100,7 @@ def register():
 @main_bp.route('/')
 @login_required
 def index():
-    return render_template('index.html', user=current_user, slots=get_slots_dict())
+    return render_template('index.html', user=current_user, slots=get_slots_dict(cohort=current_user.pgp_cohort))
 
 
 @main_bp.route('/admin')
@@ -235,7 +235,7 @@ def api_today():
         'date': today.isoformat(),
         'day': today.strftime('%A'),
         'sessions': [s.to_dict() for s in sessions],
-        'slots': get_slots_dict(),
+        'slots': get_slots_dict(cohort=current_user.pgp_cohort),
     })
 
 
@@ -250,7 +250,13 @@ def api_sessions():
     except ValueError:
         return jsonify({'error': 'Invalid date format'}), 400
 
-    sessions = _visible_sessions().filter(
+    req_cohort = (request.args.get('cohort') or '').strip().upper()
+    if current_user.is_admin and req_cohort in ('PGP1', 'PGP2'):
+        base_query = ClassSession.query.filter(ClassSession.cohort == req_cohort)
+    else:
+        base_query = _visible_sessions()
+
+    sessions = base_query.filter(
         ClassSession.date >= start,
         ClassSession.date <= end,
     ).order_by(ClassSession.date, ClassSession.slot).all()
@@ -271,7 +277,13 @@ def api_sessions_week():
     except ValueError:
         return jsonify({'error': 'Invalid date format'}), 400
 
-    sessions = _visible_sessions().filter(
+    req_cohort = (request.args.get('cohort') or '').strip().upper()
+    if current_user.is_admin and req_cohort in ('PGP1', 'PGP2'):
+        base_query = ClassSession.query.filter(ClassSession.cohort == req_cohort)
+    else:
+        base_query = _visible_sessions()
+
+    sessions = base_query.filter(
         ClassSession.date >= start,
         ClassSession.date <= end,
     ).order_by(ClassSession.date, ClassSession.slot).all()
@@ -286,7 +298,11 @@ def api_sessions_week():
 @login_required
 def api_courses():
     if current_user.is_admin and request.args.get('all') == '1':
-        courses = Course.query.order_by(Course.cohort, Course.code).all()
+        query = Course.query
+        req_cohort = (request.args.get('cohort') or '').strip().upper()
+        if req_cohort in ('PGP1', 'PGP2'):
+            query = query.filter(Course.cohort == req_cohort)
+        courses = query.order_by(Course.cohort, Course.code).all()
         return jsonify([c.to_dict() for c in courses])
     visible_course_ids = [row[0] for row in _visible_sessions().with_entities(ClassSession.course_id).filter(ClassSession.course_id.isnot(None)).distinct().all()]
     courses = Course.query.filter(Course.id.in_(visible_course_ids)).all() if visible_course_ids else []
@@ -352,9 +368,31 @@ def cohort_settings():
 @login_required
 def api_reminders():
     if request.method == 'GET':
-        reminders = Reminder.query.filter(
-            db.or_(Reminder.user_id == current_user.id, Reminder.is_public.is_(True))
-        ).order_by(Reminder.reminder_date, Reminder.reminder_time, Reminder.created_at).all()
+        cohort = current_user.pgp_cohort or 'PGP1'
+        query = Reminder.query.filter(
+            Reminder.cohort == cohort,
+            db.or_(Reminder.user_id == current_user.id, Reminder.is_public.is_(True)),
+        )
+        if cohort == 'PGP2':
+            selected = [
+                row.course_id
+                for row in UserSelectedCourse.query.filter_by(user_id=current_user.id).all()
+            ]
+            if selected:
+                query = query.filter(
+                    db.or_(
+                        Reminder.user_id == current_user.id,
+                        Reminder.course_id.is_(None),
+                        Reminder.course_id.in_(selected),
+                    )
+                )
+            else:
+                query = query.filter(
+                    db.or_(Reminder.user_id == current_user.id, Reminder.course_id.is_(None))
+                )
+        reminders = query.order_by(
+            Reminder.reminder_date, Reminder.reminder_time, Reminder.created_at
+        ).all()
         return jsonify([reminder.to_dict(current_user.id, current_user.is_admin) for reminder in reminders])
 
     data = request.get_json(silent=True) or {}
@@ -367,6 +405,7 @@ def api_reminders():
 
 
 def _apply_reminder_data(reminder, data):
+    user_cohort = current_user.pgp_cohort or 'PGP1'
     kind = str(data.get('reminder_kind', 'class')).strip()
     if kind not in {'class', 'off_class'}:
         return None, 'Choose a valid reminder kind', 400
@@ -389,7 +428,12 @@ def _apply_reminder_data(reminder, data):
         except (TypeError, ValueError):
             return None, 'Select a class for this reminder', 400
         session = ClassSession.query.get(session_id)
-        if not session or session.course_id is None or session.is_special:
+        if (
+            not session
+            or session.course_id is None
+            or session.is_special
+            or (session.cohort or 'PGP1') != user_cohort
+        ):
             return None, 'Choose an upcoming class for this reminder', 400
         if session.date < date.today() and session.id != reminder.session_id:
             return None, 'Choose an upcoming class for this reminder', 400
@@ -418,6 +462,7 @@ def _apply_reminder_data(reminder, data):
         reminder.reminder_date = reminder_date
         reminder.reminder_time = reminder_time
 
+    reminder.cohort = user_cohort
     reminder.reminder_type = reminder_type
     reminder.remarks = remarks
     reminder.is_public = is_public
@@ -449,9 +494,25 @@ def api_reminder_detail(reminder_id):
 @main_bp.route('/api/slots')
 @login_required
 def api_slots():
-    slots = TimeSlot.query.order_by(TimeSlot.slot_number).all()
+    req_cohort = (request.args.get('cohort') or '').strip().upper()
+    if current_user.is_admin and req_cohort == 'ALL':
+        slots = TimeSlot.query.order_by(TimeSlot.cohort, TimeSlot.slot_number).all()
+        if not slots:
+            return jsonify(
+                [{**d, 'cohort': 'PGP1'} for d in DEFAULT_SLOTS]
+                + [{**d, 'cohort': 'PGP2'} for d in DEFAULT_SLOTS_PGP2]
+            )
+        return jsonify([s.to_dict() for s in slots])
+
+    target_cohort = (
+        req_cohort
+        if (current_user.is_admin and req_cohort in ('PGP1', 'PGP2'))
+        else (current_user.pgp_cohort or 'PGP1')
+    )
+    slots = TimeSlot.query.filter_by(cohort=target_cohort).order_by(TimeSlot.slot_number).all()
     if not slots:
-        return jsonify(DEFAULT_SLOTS)
+        defaults = DEFAULT_SLOTS_PGP2 if target_cohort == 'PGP2' else DEFAULT_SLOTS
+        return jsonify([{**d, 'cohort': target_cohort} for d in defaults])
     return jsonify([s.to_dict() for s in slots])
 
 

@@ -91,12 +91,14 @@ function openAddModal() { /* overridden per view */ }
 
 // â”€â”€â”€ SESSIONS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 async function loadAdminSessions() {
-  if (!slotsCache || slotsCache.length === 0) {
-    try { slotsCache = await api('/api/slots'); } catch(e) {}
-  }
+  const cohort = el('filterCohort')?.value || 'PGP1';
+  try {
+    slotsCache = await api(`/api/slots?cohort=${encodeURIComponent(cohort)}`);
+  } catch(e) {}
   const start = el('filterStart').value;
   const end = el('filterEnd').value;
   const params = new URLSearchParams();
+  params.set('cohort', cohort);
   if (start) params.set('start', start);
   if (end) params.set('end', end);
   try {
@@ -141,7 +143,7 @@ function renderAdminSessions(sessions) {
         </div>
         <div class="asi-slot-col">
           <div>${adminSessionTimeRange(s)}${s.is_off_slot ? '<span class="admin-off-slot-mark">Off-slot</span>' : ''}</div>
-          <div style="font-size:10px;color:var(--text-3)">Slot ${s.slot}</div>
+          <div style="font-size:10px;color:var(--text-3)">${escHtml(s.cohort || 'PGP1')} · Slot ${s.slot}</div>
         </div>
         <div class="asi-content">
           <div class="asi-subject">${escHtml(s.subject_raw || 'â€“')}</div>
@@ -173,13 +175,17 @@ let coursesCache = [];
 
 async function openAddSessionModal() {
   editingSessionId = null;
+  const cohort = el('filterCohort')?.value || 'PGP1';
   el('sessionModalTitle').textContent = 'Add Session';
   el('sessionId').value = '';
+  el('sessionCohort').value = cohort;
   el('sessionDate').value = fmt(new Date());
+  el('sessionStartTime').value = '';
+  el('sessionEndTime').value = '';
   el('sessionSubject').value = '';
   el('sessionNotes').value = '';
   el('sessionSpecial').checked = false;
-  await Promise.all([loadCoursesIntoSelect(), loadSlotsIntoSelect()]);
+  await Promise.all([loadCoursesIntoSelect(cohort), loadSlotsIntoSelect(cohort)]);
   const firstSlot = slotsCache.length > 0 ? slotsCache[0].slot_number : '1';
   el('sessionSlot').value = firstSlot;
   el('sessionCourse').value = '';
@@ -188,13 +194,17 @@ async function openAddSessionModal() {
 
 function openEditSessionModal(s) {
   editingSessionId = s.id;
+  const cohort = s.cohort || 'PGP1';
   el('sessionModalTitle').textContent = 'Edit Session';
   el('sessionId').value = s.id;
+  el('sessionCohort').value = cohort;
   el('sessionDate').value = s.date;
+  el('sessionStartTime').value = s.is_off_slot ? (s.start_time || '') : '';
+  el('sessionEndTime').value = s.is_off_slot ? (s.end_time || '') : '';
   el('sessionSubject').value = s.subject_raw || '';
   el('sessionNotes').value = s.notes || '';
   el('sessionSpecial').checked = s.is_special;
-  Promise.all([loadCoursesIntoSelect(), loadSlotsIntoSelect()]).then(() => {
+  Promise.all([loadCoursesIntoSelect(cohort), loadSlotsIntoSelect(cohort)]).then(() => {
     el('sessionCourse').value = s.course?.id || '';
     el('sessionSlot').value = s.slot;
   });
@@ -203,33 +213,55 @@ function openEditSessionModal(s) {
 
 function closeSessionModal() { el('sessionModalOverlay').classList.remove('show'); }
 
-async function loadCoursesIntoSelect() {
+async function onSessionCohortChange() {
+  const cohort = el('sessionCohort')?.value || 'PGP1';
+  await Promise.all([loadCoursesIntoSelect(cohort), loadSlotsIntoSelect(cohort)]);
+}
+
+async function loadCoursesIntoSelect(cohort = '') {
   try {
-    coursesCache = await api('/api/courses');
+    const query = cohort ? `/api/courses?all=1&cohort=${encodeURIComponent(cohort)}` : '/api/courses?all=1';
+    coursesCache = await api(query);
     const sel = el('sessionCourse');
     const cur = sel.value;
-    sel.innerHTML = '<option value="">â€” No course / Special â€”</option>' +
-      coursesCache.map(c => `<option value="${c.id}">${escHtml(c.short_name)} â€“ ${escHtml(c.name)}</option>`).join('');
-    sel.value = cur;
+    sel.innerHTML = '<option value="">— No course / Special —</option>' +
+      coursesCache.map(c => `<option value="${c.id}">${escHtml(c.short_name)} – ${escHtml(c.name)}</option>`).join('');
+    sel.value = coursesCache.some(c => String(c.id) === String(cur)) ? cur : '';
   } catch (e) {}
 }
 
-async function loadSlotsIntoSelect() {
+async function loadSlotsIntoSelect(cohort = '') {
   try {
-    slotsCache = await api('/api/slots');
+    const query = cohort ? `/api/slots?cohort=${encodeURIComponent(cohort)}` : '/api/slots';
+    slotsCache = await api(query);
     const sel = el('sessionSlot');
     const cur = sel.value;
-    sel.innerHTML = slotsCache.map(s => `<option value="${s.slot_number}">${escHtml(s.label)}</option>`).join('');
-    sel.value = cur;
+    sel.innerHTML = slotsCache.map(s => `<option value="${s.slot_number}">Slot ${s.slot_number} (${escHtml(s.label)})</option>`).join('');
+    if (slotsCache.some(s => String(s.slot_number) === String(cur))) {
+      sel.value = cur;
+    } else if (slotsCache.length > 0) {
+      sel.value = slotsCache[0].slot_number;
+    }
   } catch (e) {}
 }
 
 async function saveSession() {
   const btn = el('sessionSaveBtn');
   btn.disabled = true;
+  const startTimeVal = el('sessionStartTime').value;
+  const endTimeVal = el('sessionEndTime').value;
+  if ((startTimeVal && !endTimeVal) || (!startTimeVal && endTimeVal)) {
+    showToast('Provide both Custom Start and Custom End times for an off-slot override', 'error');
+    btn.disabled = false;
+    return;
+  }
+  const cohort = el('sessionCohort')?.value || 'PGP1';
   const data = {
+    cohort,
     date: el('sessionDate').value,
     slot: parseInt(el('sessionSlot').value),
+    start_time: startTimeVal,
+    end_time: endTimeVal,
     course_id: el('sessionCourse').value || null,
     subject_raw: el('sessionSubject').value,
     notes: el('sessionNotes').value,
@@ -244,6 +276,7 @@ async function saveSession() {
       showToast('Session created', 'success');
     }
     closeSessionModal();
+    if (el('filterCohort')) el('filterCohort').value = cohort;
     loadAdminSessions();
   } catch (err) {
     showToast(err.message, 'error');
@@ -1111,8 +1144,9 @@ let slotsCache = [];
 let editingSlotId = null;
 
 async function loadAdminSlots() {
+  const cohort = el('slotsCohortFilter')?.value || 'PGP1';
   try {
-    const slots = await api('/api/slots');
+    const slots = await api(`/api/slots?cohort=${encodeURIComponent(cohort)}`);
     slotsCache = slots;
     renderAdminSlots(slots);
   } catch (err) {
@@ -1122,7 +1156,7 @@ async function loadAdminSlots() {
 
 function renderAdminSlots(slots) {
   if (!slots || slots.length === 0) {
-    el('adminSlotsList').innerHTML = '<div class="loading-text">No slots defined. Click "Add Slot" to create one.</div>';
+    el('adminSlotsList').innerHTML = '<div class="loading-text">No slots defined for this cohort. Click "Add Slot" to create one.</div>';
     return;
   }
   el('adminSlotsList').innerHTML = slots.map(s => {
@@ -1131,7 +1165,7 @@ function renderAdminSlots(slots) {
     const end12   = fmt12(s.end_time);
     return `
       <div class="admin-slot-item">
-        <div class="asi-slot-badge">Slot ${num}</div>
+        <div class="asi-slot-badge">${escHtml(s.cohort || 'PGP1')} · Slot ${num}</div>
         <div class="asi-slot-info">
           <div class="asi-slot-label">${escHtml(s.label)}</div>
           <div class="asi-slot-time">${start12} &rarr; ${end12}</div>
@@ -1158,8 +1192,11 @@ function fmt12(t) {
 
 function openAddSlotModal() {
   editingSlotId = null;
+  const cohort = el('slotsCohortFilter')?.value || 'PGP1';
   el('slotModalTitle').textContent = 'Add Time Slot';
   el('slotId').value = '';
+  el('slotCohort').value = cohort;
+  el('slotCohort').disabled = false;
   const max = slotsCache.reduce((mx, s) => Math.max(mx, s.slot_number || 0), 0);
   el('slotNumber').value = max + 1;
   el('slotNumber').readOnly = false;
@@ -1173,6 +1210,8 @@ function openEditSlotModal(s) {
   editingSlotId = s.id;
   el('slotModalTitle').textContent = 'Edit Time Slot';
   el('slotId').value = s.id;
+  el('slotCohort').value = s.cohort || 'PGP1';
+  el('slotCohort').disabled = true;
   el('slotNumber').value = s.slot_number;
   el('slotNumber').readOnly = true;
   el('slotLabel').value = s.label || '';
@@ -1186,7 +1225,9 @@ function closeSlotModal() { el('slotModalOverlay').classList.remove('show'); }
 async function saveSlot() {
   const btn = el('slotSaveBtn');
   btn.disabled = true;
+  const cohort = el('slotCohort')?.value || 'PGP1';
   const data = {
+    cohort,
     slot_number: parseInt(el('slotNumber').value),
     label: el('slotLabel').value.trim(),
     start_time: el('slotStart').value,
@@ -1204,6 +1245,7 @@ async function saveSlot() {
       showToast('Slot created', 'success');
     }
     closeSlotModal();
+    if (el('slotsCohortFilter')) el('slotsCohortFilter').value = cohort;
     loadAdminSlots();
   } catch (err) {
     showToast(err.message, 'error');

@@ -247,7 +247,7 @@
             <div class="settings-card">
               <h3 class="settings-title">Timetable Preferences</h3>
               <div class="setting-row">
-                <div class="setting-info"><div class="setting-name" id="currentCohortLabel">PGP 1</div><div class="setting-desc">Change cohort or PGP 2 subjects</div></div>
+                <div class="setting-info"><div class="setting-name" id="currentCohortLabel">{{ 'PGP 2' if user.pgp_cohort == 'PGP2' else 'PGP 1' }}</div><div class="setting-desc">Change cohort or PGP 2 subjects</div></div>
                 <button class="btn-primary" type="button" onclick="openCohortSettings()">Change</button>
               </div>
             </div>
@@ -429,8 +429,8 @@
     </div>
   </div>
 
-  <script>window.COHORT_SETUP_COMPLETE = {{ 'true' if user.cohort_setup_complete else 'false' }};</script>
-  <script src="/static/js/app.js?v=4.6"></script>
+  <script>window.COHORT_SETUP_COMPLETE = {{ 'true' if user.cohort_setup_complete else 'false' }}; window.COHORT_SLOTS = {{ slots|tojson }};</script>
+  <script src="/static/js/app.js?v=4.7"></script>
   <script src="/static/js/pwa-install.js?v=1.1"></script>
   <script>
     // Pass user info to JS

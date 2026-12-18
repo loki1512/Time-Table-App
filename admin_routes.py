@@ -49,27 +49,41 @@ def create_session():
     err = _require_admin()
     if err:
         return err
-    data = request.get_json()
+    data = request.get_json() or {}
     try:
         from datetime import date
         date_val = date.fromisoformat(data['date'])
     except (KeyError, ValueError):
         return jsonify({'error': 'Invalid date'}), 400
 
-    slot = int(data.get('slot', 1))
-    if not TimeSlot.query.filter_by(slot_number=slot).first():
+    cohort = str(data.get('cohort') or 'PGP1').strip().upper()
+    if cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Cohort must be PGP1 or PGP2'}), 400
+
+    try:
+        slot = int(data.get('slot', 1))
+    except (TypeError, ValueError):
         return jsonify({'error': 'Invalid slot'}), 400
 
-    existing = ClassSession.query.filter_by(date=date_val, slot=slot).first()
+    if not TimeSlot.query.filter_by(slot_number=slot, cohort=cohort).first():
+        return jsonify({'error': f'Invalid slot {slot} for {cohort}'}), 400
+
+    existing = ClassSession.query.filter_by(date=date_val, slot=slot, cohort=cohort).first()
     if existing:
-        return jsonify({'error': 'Session already exists for this date and slot'}), 409
+        return jsonify({'error': f'Session already exists for this date, slot, and {cohort}'}), 409
 
     subject_raw = data.get('subject_raw', '')
-    start_time, end_time = parse_session_time_range(subject_raw)
+    parsed_start, parsed_end = parse_session_time_range(subject_raw)
+    explicit_start = str(data.get('start_time') or '').strip() or None
+    explicit_end = str(data.get('end_time') or '').strip() or None
+    start_time = explicit_start if (explicit_start and explicit_end) else parsed_start
+    end_time = explicit_end if (explicit_start and explicit_end) else parsed_end
+
     session_obj = ClassSession(
         date=date_val,
         day_name=date_val.strftime('%A'),
         slot=slot,
+        cohort=cohort,
         subject_raw=subject_raw,
         start_time=start_time,
         end_time=end_time,
@@ -91,9 +105,8 @@ def update_session(session_id):
     session_obj = db.session.get(ClassSession, session_id)
     if not session_obj:
         return jsonify({'error': 'Not found'}), 404
-    data = request.get_json()
-    
-    # Track potential changes to date and slot
+    data = request.get_json() or {}
+
     new_date = session_obj.date
     if 'date' in data:
         from datetime import date
@@ -101,29 +114,49 @@ def update_session(session_id):
             new_date = date.fromisoformat(data['date'])
         except ValueError:
             return jsonify({'error': 'Invalid date'}), 400
-            
+
+    new_cohort = str(data.get('cohort') or session_obj.cohort or 'PGP1').strip().upper()
+    if new_cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Cohort must be PGP1 or PGP2'}), 400
+
     new_slot = session_obj.slot
     if 'slot' in data:
         try:
             new_slot = int(data['slot'])
-        except ValueError:
-            return jsonify({'error': 'Invalid slot'}), 400
-        if not TimeSlot.query.filter_by(slot_number=new_slot).first():
+        except (TypeError, ValueError):
             return jsonify({'error': 'Invalid slot'}), 400
 
-    # If date or slot is being changed, check for conflict
-    if new_date != session_obj.date or new_slot != session_obj.slot:
-        existing = ClassSession.query.filter_by(date=new_date, slot=new_slot).first()
+    if 'slot' in data or 'cohort' in data:
+        if not TimeSlot.query.filter_by(slot_number=new_slot, cohort=new_cohort).first():
+            return jsonify({'error': f'Invalid slot {new_slot} for {new_cohort}'}), 400
+
+    if (
+        new_date != session_obj.date
+        or new_slot != session_obj.slot
+        or new_cohort != (session_obj.cohort or 'PGP1')
+    ):
+        existing = ClassSession.query.filter_by(
+            date=new_date, slot=new_slot, cohort=new_cohort
+        ).first()
         if existing and existing.id != session_id:
-            return jsonify({'error': 'Session already exists for this date and slot'}), 409
-        
+            return jsonify({'error': f'Session already exists for this date, slot, and {new_cohort}'}), 409
+
         session_obj.date = new_date
         session_obj.day_name = new_date.strftime('%A')
         session_obj.slot = new_slot
+        session_obj.cohort = new_cohort
 
     if 'subject_raw' in data:
         session_obj.subject_raw = data['subject_raw']
         session_obj.start_time, session_obj.end_time = parse_session_time_range(data['subject_raw'])
+    if 'start_time' in data or 'end_time' in data:
+        explicit_start = str(data.get('start_time') or '').strip() or None
+        explicit_end = str(data.get('end_time') or '').strip() or None
+        if explicit_start and explicit_end:
+            session_obj.start_time = explicit_start
+            session_obj.end_time = explicit_end
+        elif explicit_start is None and explicit_end is None:
+            session_obj.start_time, session_obj.end_time = parse_session_time_range(session_obj.subject_raw)
     if 'course_id' in data:
         session_obj.course_id = data['course_id'] or None
     if 'is_special' in data:
@@ -223,14 +256,18 @@ def create_slot():
     err = _require_admin()
     if err:
         return err
-    data = request.get_json()
+    data = request.get_json() or {}
     slot_number = data.get('slot_number')
     if not slot_number or not isinstance(slot_number, int):
         return jsonify({'error': 'slot_number is required and must be an integer'}), 400
-    if TimeSlot.query.filter_by(slot_number=slot_number).first():
-        return jsonify({'error': f'Slot number {slot_number} already exists'}), 409
+    cohort = str(data.get('cohort') or 'PGP1').strip().upper()
+    if cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Cohort must be PGP1 or PGP2'}), 400
+    if TimeSlot.query.filter_by(slot_number=slot_number, cohort=cohort).first():
+        return jsonify({'error': f'Slot number {slot_number} already exists for {cohort}'}), 409
     slot = TimeSlot(
         slot_number=slot_number,
+        cohort=cohort,
         label=data.get('label', f'Slot {slot_number}'),
         start_time=data.get('start_time', '00:00'),
         end_time=data.get('end_time', '00:00'),
@@ -249,16 +286,20 @@ def update_slot(slot_id):
     slot = db.session.get(TimeSlot, slot_id)
     if not slot:
         return jsonify({'error': 'Not found'}), 404
-    data = request.get_json()
+    data = request.get_json() or {}
     for field in ['label', 'start_time', 'end_time']:
         if field in data:
             setattr(slot, field, data[field])
-    if 'slot_number' in data:
-        new_num = int(data['slot_number'])
-        existing = TimeSlot.query.filter_by(slot_number=new_num).first()
+    target_cohort = str(data.get('cohort') or slot.cohort or 'PGP1').strip().upper()
+    if target_cohort not in ('PGP1', 'PGP2'):
+        return jsonify({'error': 'Cohort must be PGP1 or PGP2'}), 400
+    new_num = int(data['slot_number']) if 'slot_number' in data else slot.slot_number
+    if 'slot_number' in data or 'cohort' in data:
+        existing = TimeSlot.query.filter_by(slot_number=new_num, cohort=target_cohort).first()
         if existing and existing.id != slot_id:
-            return jsonify({'error': f'Slot number {new_num} already taken'}), 409
+            return jsonify({'error': f'Slot number {new_num} already taken for {target_cohort}'}), 409
         slot.slot_number = new_num
+        slot.cohort = target_cohort
     db.session.commit()
     return jsonify(slot.to_dict())
 
@@ -272,7 +313,9 @@ def delete_slot(slot_id):
     slot = db.session.get(TimeSlot, slot_id)
     if not slot:
         return jsonify({'error': 'Not found'}), 404
-    sessions_using = ClassSession.query.filter_by(slot=slot.slot_number).count()
+    sessions_using = ClassSession.query.filter_by(
+        slot=slot.slot_number, cohort=slot.cohort or 'PGP1'
+    ).count()
     if sessions_using > 0:
         return jsonify({'error': f'Cannot delete: {sessions_using} session(s) use this slot. Remove them first.'}), 409
     db.session.delete(slot)

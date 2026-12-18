@@ -147,8 +147,15 @@
 
         <!-- SESSIONS VIEW -->
         <section class="view active" id="adminViewSessions">
-          <!-- Date Filter -->
+          <!-- Date & Cohort Filter -->
           <div class="filter-bar">
+            <div class="filter-group">
+              <label class="filter-label">Cohort</label>
+              <select id="filterCohort" class="filter-input" onchange="loadAdminSessions()">
+                <option value="PGP1">PGP1</option>
+                <option value="PGP2">PGP2</option>
+              </select>
+            </div>
             <div class="filter-group">
               <label class="filter-label">From</label>
               <input type="date" id="filterStart" class="filter-input" onchange="loadAdminSessions()" />
@@ -466,16 +473,22 @@
             <div class="slots-header-row">
               <div>
                 <h2 class="slots-title">Time Slot Definitions</h2>
-                <p class="slots-desc">Manage the time slots used in the timetable. Sessions reference slots by their
-                  slot number.</p>
+                <p class="slots-desc">Manage the time slots used in the timetable per cohort. Sessions reference slots by their
+                  slot number within that cohort.</p>
               </div>
-              <button class="btn-primary btn-sm" onclick="openAddSlotModal()">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <line x1="12" y1="5" x2="12" y2="19" />
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                </svg>
-                Add Slot
-              </button>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <select id="slotsCohortFilter" class="filter-input" onchange="loadAdminSlots()">
+                  <option value="PGP1">PGP1</option>
+                  <option value="PGP2">PGP2</option>
+                </select>
+                <button class="btn-primary btn-sm" onclick="openAddSlotModal()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                  </svg>
+                  Add Slot
+                </button>
+              </div>
             </div>
             <div class="admin-slots-list" id="adminSlotsList">
               <div class="loading-text">Loading slots...</div>
@@ -571,15 +584,34 @@
       </div>
       <div class="modal-body">
         <input type="hidden" id="sessionId" />
-        <div class="form-group">
-          <label class="form-label">Date</label>
-          <input type="date" id="sessionDate" class="form-input" required />
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="sessionCohort">Cohort</label>
+            <select id="sessionCohort" class="form-input" onchange="onSessionCohortChange()">
+              <option value="PGP1">PGP1</option>
+              <option value="PGP2">PGP2</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date</label>
+            <input type="date" id="sessionDate" class="form-input" required />
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Time Slot</label>
           <select id="sessionSlot" class="form-input">
             <option value="">Loading slots...</option>
           </select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Custom Start <span style="font-weight:400;color:var(--text-3);font-size:11px">(off-slot override)</span></label>
+            <input type="time" id="sessionStartTime" class="form-input" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Custom End <span style="font-weight:400;color:var(--text-3);font-size:11px">(off-slot override)</span></label>
+            <input type="time" id="sessionEndTime" class="form-input" />
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Course</label>
@@ -691,10 +723,19 @@
       </div>
       <div class="modal-body">
         <input type="hidden" id="slotId" />
-        <div class="form-group">
-          <label class="form-label">Slot Number <span style="font-weight:400;color:var(--text-3);font-size:12px">(unique
-              integer, used to identify the slot)</span></label>
-          <input type="number" id="slotNumber" class="form-input" min="1" max="20" placeholder="e.g. 5" />
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="slotCohort">Cohort</label>
+            <select id="slotCohort" class="form-input">
+              <option value="PGP1">PGP1</option>
+              <option value="PGP2">PGP2</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Slot Number <span style="font-weight:400;color:var(--text-3);font-size:12px">(unique
+                per cohort)</span></label>
+            <input type="number" id="slotNumber" class="form-input" min="1" max="20" placeholder="e.g. 5" />
+          </div>
         </div>
         <div class="form-group">
           <label class="form-label">Display Label</label>
@@ -832,7 +873,7 @@
     </div>
   </div>
 
-  <script src="/static/js/admin.js?v=4.0"></script>
+  <script src="/static/js/admin.js?v=4.1"></script>
 </body>
 
 </html>
