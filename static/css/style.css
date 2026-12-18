@@ -3470,3 +3470,115 @@ a.course-card-link:hover .course-link-hint {
 .cn-note-action-btn:hover { background: var(--surface-3, rgba(255,255,255,0.08)); color: var(--text-1); }
 .cn-note-action-btn.delete { color: var(--error, #ef4444); border-color: color-mix(in srgb, var(--error, #ef4444) 30%, transparent); }
 .cn-note-action-btn.delete:hover { background: color-mix(in srgb, var(--error, #ef4444) 12%, transparent); }
+
+/* ─── SIDEBAR SHARE BUTTON & PWA INSTALL BANNER ─────────────────────────────── */
+.share-app-btn {
+  background: rgba(41, 82, 204, 0.12);
+  color: var(--accent-2);
+  border: 1px solid rgba(41, 82, 204, 0.28);
+  margin-bottom: 6px;
+}
+.share-app-btn:hover {
+  background: rgba(41, 82, 204, 0.22);
+  color: #fff;
+}
+
+.pwa-install-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translate(-50%, 120px);
+  opacity: 0;
+  z-index: 160;
+  width: min(540px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(17, 24, 39, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  transition: transform 0.28s ease, opacity 0.25s ease;
+  pointer-events: none;
+}
+.pwa-install-banner.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.pwa-install-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.pwa-install-icon {
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.pwa-install-text {
+  min-width: 0;
+}
+.pwa-install-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+.pwa-install-sub {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.pwa-install-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.pwa-install-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: none;
+  background: linear-gradient(135deg, #2952CC, #4F78E8);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.pwa-install-btn:hover {
+  filter: brightness(1.08);
+}
+.pwa-install-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.pwa-install-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+@media (max-width: 768px) {
+  .app-shell ~ .pwa-install-banner {
+    bottom: 76px;
+  }
+  .pwa-install-banner {
+    flex-wrap: wrap;
+  }
+  .pwa-install-actions {
+    margin-left: auto;
+  }
+}

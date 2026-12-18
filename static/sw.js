@@ -1,12 +1,13 @@
 /* ─── IIM Sambalpur Timetable – Service Worker ───────────────────────────── */
 
-const CACHE_NAME = 'iim-timetable-v11';
+const CACHE_NAME = 'iim-timetable-v12';
 const STATIC_ASSETS = [
   '/',
   '/static/css/style.css',
   '/static/css/admin.css',
   '/static/js/app.js',
   '/static/js/admin.js',
+  '/static/js/pwa-install.js',
   '/static/icons/icon-192.png',
   '/static/icons/icon-512.png',
 ];
