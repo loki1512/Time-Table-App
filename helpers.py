@@ -160,7 +160,7 @@ def parse_subject_abbr(text, known_shorts=None):
     for abbr in ordered:
         au = abbr.upper()
         ac = _compact_course_key(abbr)
-        if upper_text.startswith(au) or f' {au} ' in f' {upper_text} ':
+        if re.search(rf'(?:^|[^A-Z0-9&]){re.escape(au)}(?:$|[^A-Z0-9&])', upper_text):
             return abbr
         if ac and (compact_text.startswith(ac) or re.match(rf'^{re.escape(ac)}(?:[-–\s(]|$)', compact_text)):
             return abbr
@@ -428,6 +428,12 @@ def import_excel(source, cohort='PGP1'):
     for row in ws.iter_rows(min_row=header_row_idx + 1, max_row=ws.max_row, values_only=True):
         if not row:
             continue
+        if isinstance(row[0], str):
+            first_cell = row[0].strip().lower()
+            third_cell = str(row[2]).strip().lower() if len(row) > 2 and row[2] is not None else ''
+            if first_cell in ('no', 'no.', 'sl.no', 'sl.no.', 'sl.n0.', 's.no', 's.no.', 'course name', 'courses', 'date') or third_cell == 'course name':
+                # Reached a bottom legend/course/exam-summary sub-table — stop parsing timetable rows
+                break
         if isinstance(row[0], datetime):
             current_date_val = _normalize_excel_date(row[0], prev_date=prev_date_val)
             prev_date_val = current_date_val
