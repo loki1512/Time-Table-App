@@ -6,7 +6,7 @@
   const SHARE_URL = 'https://time-table-app-1-gbon.onrender.com/';
   const SHARE_TITLE = 'IIM Sambalpur \u2013 Timetable';
 
-  let deferredInstallPrompt = null;
+  let deferredInstallPrompt = window.__deferredPwaPrompt || null;
   let bannerEl = null;
 
   function isStandaloneMode() {
@@ -99,17 +99,20 @@
   }
 
   async function triggerPwaInstall() {
+    deferredInstallPrompt = deferredInstallPrompt || window.__deferredPwaPrompt || null;
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
       try {
         const choice = await deferredInstallPrompt.userChoice;
         if (choice && choice.outcome === 'accepted') {
           deferredInstallPrompt = null;
+          window.__deferredPwaPrompt = null;
           if (bannerEl) bannerEl.classList.remove('show');
           return;
         }
       } catch (e) {}
       deferredInstallPrompt = null;
+      window.__deferredPwaPrompt = null;
       return;
     }
 
@@ -117,18 +120,20 @@
     if (isIosDevice()) {
       if (sub) sub.innerHTML = 'Tap <strong>Share</strong> in Safari, then choose <strong>Add to Home Screen</strong>.';
     } else {
-      if (sub) sub.innerHTML = 'Open your browser menu (<strong>⋮</strong>) or click the <strong>Install</strong> icon in the address bar.';
+      if (sub) sub.innerHTML = 'Browser blocked one-click prompt (already installed or dismissed recently). Use the <strong>Install</strong> icon in the address bar or browser menu (<strong>⋮</strong>).';
     }
   }
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
+    window.__deferredPwaPrompt = e;
     showPwaInstallBanner();
   });
 
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
+    window.__deferredPwaPrompt = null;
     if (bannerEl) bannerEl.classList.remove('show');
     if (typeof window.showToast === 'function') {
       window.showToast('Timetable app installed!', 'success');
@@ -187,10 +192,15 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     if (isStandaloneMode()) return;
-    // Show install banner shortly after load so visitors opening the shared link
-    // see the PWA install prompt even before/without beforeinstallprompt (e.g. iOS Safari)
-    setTimeout(() => {
+    if (window.__deferredPwaPrompt) {
+      deferredInstallPrompt = window.__deferredPwaPrompt;
       showPwaInstallBanner();
-    }, 600);
+      return;
+    }
+    // Wait briefly so Chromium has time to register /sw.js and fire beforeinstallprompt
+    setTimeout(() => {
+      deferredInstallPrompt = deferredInstallPrompt || window.__deferredPwaPrompt || null;
+      showPwaInstallBanner();
+    }, 1500);
   });
 })();
